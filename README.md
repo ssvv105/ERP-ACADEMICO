@@ -9,15 +9,15 @@
 
 ## 1. Sobre el proyecto
 
-**VetCore ERP** es un ERP para clínicas veterinarias desarrollado en **Django** con persistencia en **MongoDB Atlas**. Integra la atención médica con el inventario: cuando un veterinario aplica un medicamento o vacuna en una consulta, el stock se descuenta y el movimiento queda enlazado a la consulta que lo originó.
+**VetCore ERP** es un ERP para clínicas veterinarias desarrollado con **Django**. Su primera versión utiliza **SQLite** para persistir la información. Integra la atención médica con el inventario: cuando un veterinario registra un tratamiento en una consulta, el sistema descuenta los productos utilizados y registra el movimiento asociado.
 
-**Problema que resuelve:** la atención médica y el control de medicamentos suelen manejarse por separado. Esto puede producir diferencias de stock, agotamientos imprevistos y decisiones de compra sin datos.
+**Problema que resuelve:** la atención médica y el control de medicamentos pueden manejarse por separado, provocando diferencias de stock, agotamientos imprevistos y decisiones de compra sin datos integrados.
 
 ## 2. Alcance de la entrega
 
 | Módulo | Nivel | Operaciones |
 |---|---|---|
-| **Gestión médica** | Completo | Registrar consultas con tratamientos y consultar historial de mascotas. |
+| **Gestión médica** | Completo | Registrar consultas con tratamientos y consultar el historial de mascotas. |
 | **Inventario** | Completo | Registrar productos y entradas, consultar existencias y kardex. |
 | **Clientes y mascotas** | Básico | Registrar y consultar propietarios y mascotas. |
 
@@ -27,41 +27,50 @@ Fuera de esta entrega: agenda y citas, compras, finanzas y gestión administrati
 
 1. El veterinario selecciona una mascota y registra una consulta.
 2. Agrega los productos y cantidades utilizados como tratamiento.
-3. El sistema valida cantidad mayor que cero, producto existente y activo, caducidad y stock suficiente.
-4. Si todo es válido, guarda la consulta, crea movimientos de salida enlazados y descuenta las existencias.
+3. El sistema valida que la mascota esté activa, que el diagnóstico exista y que cada producto esté activo, no caducado y tenga existencias suficientes.
+4. Si todo es válido, guarda la consulta, registra los tratamientos, crea movimientos de salida enlazados y descuenta las existencias.
 5. Si alguna validación falla, se cancela toda la operación sin guardar cambios parciales.
+
+**Efecto verificable entre módulos:** la existencia del producto disminuye y el kardex registra la salida vinculada con la consulta que la originó.
 
 ## 4. Información gerencial (MIS)
 
-| Área / métrica | Fórmula | Período |
-|---|---|---|
-| Inventario — Consumo por producto | Suma de salidas agrupadas por producto | Mensual |
-| Inventario — Cobertura de stock | Existencia actual ÷ consumo diario promedio | Últimos 30 días |
-| Actividad médica — Consultas por especialidad | Conteo agrupado por especialidad | Mensual |
-| Actividad médica — Consultas por día | Conteo agrupado por día de semana | Mensual |
+Se implementarán exactamente dos indicadores principales:
 
-Se presentan dos áreas de análisis con dos métricas complementarias cada una, manteniendo la estructura acordada para la rúbrica.
+| Indicador | Fórmula | Período | Pregunta de gestión |
+|---|---|---|---|
+| Consumo de inventario por producto | Suma de cantidades de movimientos de tipo salida, agrupadas por producto | Mensual | ¿Qué productos tienen mayor consumo? |
+| Consultas por especialidad | Conteo de consultas agrupadas por especialidad | Mensual | ¿Qué especialidades concentran más consultas? |
 
 ## 5. Apoyo a decisiones (DSS)
 
-La decisión consiste en reponer un medicamento comparando proveedores por costo, plazo de entrega y pedido mínimo. Se consideran consumo promedio, existencia, stock mínimo, presupuesto y caducidad. Se evalúa también el escenario de demanda +30 %.
+La decisión consiste en seleccionar una alternativa de proveedor para reponer un producto. Se comparan al menos dos proveedores según precio unitario, plazo de entrega y pedido mínimo. El análisis considera existencias, stock mínimo, consumo histórico, presupuesto y caducidad. También se evalúa cómo cambia la recomendación si la demanda aumenta un 30 %.
 
 ## 6. Modelo de datos
 
-El sistema conserva cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Productos` y `Movimientos`. Los tratamientos se embeben en consultas y los proveedores alternativos en productos. La trazabilidad se mantiene mediante `Movimientos.idConsulta` y `Consultas.tratamientos[].idMovimiento`.
+Se conservan cinco entidades principales:
+
+- `Clientes`
+- `Mascotas`
+- `Consultas`
+- `Productos`
+- `Movimientos`
+
+Por tratarse de una base relacional, los detalles se normalizan en dos tablas auxiliares: `TratamientosConsulta` y `ProveedoresAlternativos`. Las relaciones se implementan mediante claves foráneas para mantener integridad y trazabilidad.
 
 - [Modelo de datos aprobado](docs/modelo-datos.md)
 - [Implementación técnica y guía de ejecución](docs/implementacion.md)
 
 ## 7. Tecnologías
 
-| Herramienta | Versión |
+| Herramienta | Uso |
 |---|---|
-| Python | 3.12 o superior |
-| Django | 6.1 |
-| django-mongodb-backend | 6.1 |
-| MongoDB | Atlas |
-| Bootstrap | 5 (interfaz pendiente) |
+| Python | Lenguaje de programación |
+| Django 6.1 | Framework web y ORM |
+| SQLite | Persistencia inicial |
+| Bootstrap 5 | Interfaz planificada |
+
+**Nota sobre persistencia:** la rúbrica asigna mayor puntaje a MongoDB conectado desde Django. Se prioriza completar y probar primero el ERP con SQLite; la migración a MongoDB queda como mejora condicionada al tiempo disponible.
 
 ## 8. Flujo de trabajo Git
 
@@ -76,12 +85,12 @@ El sistema conserva cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Pro
 | Fecha | Tarea | Responsable |
 |---|---|---|
 | 30 nov | Plan inicial, alcance, TPS, MIS y DSS | Henry |
-| 1 dic | Adaptación del modelo de cinco colecciones | Santiago |
+| 1 dic | Adaptación del modelo de cinco entidades | Santiago |
 | 1–2 dic | Diagrama BPMN | Leonardo |
-| 2 dic | Proyecto Django base y conexión Atlas | Henry / equipo |
-| 3 dic | Clientes, mascotas e inventario | Henry / equipo |
-| 4 dic | Consulta médica, TPS y excepción | Henry / equipo |
-| 5 dic | MIS y DSS | Henry / equipo |
+| 2 dic | Adaptación de la base técnica Django + SQLite | Santiago |
+| 3 dic | Clientes, mascotas e inventario | Santiago / Henry |
+| 4 dic | Consulta médica, TPS y excepción | Henry |
+| 5 dic | MIS y DSS | Henry |
 | 6 dic | Interfaz Bootstrap y datos de prueba | Equipo |
 | 7 dic | README final, documento Word y revisión | Santiago + Henry |
 | 8 dic | Ensayo | Todos |
@@ -93,9 +102,9 @@ El sistema conserva cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Pro
 - [ ] Análisis del sistema: problema, usuarios, justificación y TPS → MIS → DSS.
 - [ ] BPMN con responsables, decisión y excepción; modelo de datos.
 - [ ] Dos módulos con operaciones, efecto entre módulos y trazabilidad.
-- [ ] MIS: dos áreas/indicadores con fórmula, período y pregunta.
+- [ ] MIS: dos indicadores con fórmula, período y pregunta.
 - [ ] DSS: decisión, alternativas y variación de supuesto.
-- [ ] Persistencia MongoDB desde Django.
+- [ ] Persistencia desde Django.
 - [ ] Gestión del equipo, roles y aportes verificables.
 - [ ] Interfaz, navegación y mensajes.
 - [ ] Caso válido y excepción reproducibles.
@@ -105,8 +114,8 @@ El sistema conserva cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Pro
 | Fecha | Cambio | Responsable | Evidencia |
 |---|---|---|---|
 | 30 nov 2026 | Plan inicial del proyecto, alcance, TPS, MIS y DSS | Henry Ariel Ramírez | [PR #1](https://github.com/ssvv105/ERP-ACADEMICO/pull/1) |
-| 1 dic 2026 | Adaptación del modelo a cinco colecciones, relaciones, reglas TPS y métricas MIS | Santiago Vásconez | [PR #2 fusionado](https://github.com/ssvv105/ERP-ACADEMICO/pull/2) |
-| 2 dic 2026 | Base Django, configuración MongoDB, modelos de cinco colecciones y servicio TPS inicial | Santiago Vásconez | PR de implementación (en revisión) |
+| 1 dic 2026 | Adaptación del modelo a cinco entidades, relaciones, reglas TPS y métricas MIS | Santiago Vásconez | [PR #2 fusionado](https://github.com/ssvv105/ERP-ACADEMICO/pull/2) |
+| 2 dic 2026 | Base técnica Django + SQLite, relaciones y servicio TPS transaccional | Santiago Vásconez | [PR #3](https://github.com/ssvv105/ERP-ACADEMICO/pull/3) |
 
 ## 12. Equipo
 
@@ -118,4 +127,4 @@ El sistema conserva cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Pro
 
 ## 13. Estado de implementación
 
-**Primera base técnica creada:** proyecto Django, configuración de MongoDB, modelos de negocio, administración inicial, entrada de inventario y servicio transaccional de consultas. La interfaz Bootstrap, reportes MIS, comparador DSS y pruebas de integración siguen pendientes.
+La base técnica Django + SQLite y los modelos relacionales iniciales están preparados en el PR #3. La revisión y validación local de migraciones, el desarrollo de pantallas, los reportes MIS, el comparador DSS y las pruebas automatizadas siguen pendientes.
