@@ -1,0 +1,35 @@
+:root {
+  --vetcore-primary: #0f766e;
+  --vetcore-primary-dark: #115e59;
+  --vetcore-surface: #f8fafc;
+}
+
+body {
+  background-color: var(--vetcore-surface);
+}
+
+.hero {
+  background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 100%);
+  border: 1px solid rgba(15, 118, 110, 0.15);
+}
+
+.card {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1.25rem rgba(15, 23, 42, 0.1) !important;
+}
+
+.navbar-brand {
+  letter-spacing: 0.02em;
+}
+
+.table thead th {
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
