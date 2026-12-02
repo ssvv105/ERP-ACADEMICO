@@ -87,7 +87,7 @@ Por tratarse de una base relacional, los detalles se normalizan en dos tablas au
 | 30 nov | Plan inicial, alcance, TPS, MIS y DSS | Henry |
 | 1 dic | Adaptación del modelo de cinco entidades | Santiago |
 | 1–2 dic | Diagrama BPMN | Leonardo |
-| 2 dic | Adaptación de la base técnica Django + SQLite | Santiago |
+| 1 dic | Adaptación de la base técnica Django + SQLite | Santiago |
 | 3 dic | Clientes, mascotas e inventario | Santiago / Henry |
 | 4 dic | Consulta médica, TPS y excepción | Henry |
 | 5 dic | MIS y DSS | Henry |
@@ -115,7 +115,7 @@ Por tratarse de una base relacional, los detalles se normalizan en dos tablas au
 |---|---|---|---|
 | 30 nov 2026 | Plan inicial del proyecto, alcance, TPS, MIS y DSS | Henry Ariel Ramírez | [PR #1](https://github.com/ssvv105/ERP-ACADEMICO/pull/1) |
 | 1 dic 2026 | Adaptación del modelo a cinco entidades, relaciones, reglas TPS y métricas MIS | Santiago Vásconez | [PR #2 fusionado](https://github.com/ssvv105/ERP-ACADEMICO/pull/2) |
-| 2 dic 2026 | Base técnica Django + SQLite, relaciones y servicio TPS transaccional | Santiago Vásconez | [PR #3](https://github.com/ssvv105/ERP-ACADEMICO/pull/3) |
+| 1 dic 2026 | Base técnica Django + SQLite, relaciones y servicio TPS transaccional | Santiago Vásconez | [PR #3](https://github.com/ssvv105/ERP-ACADEMICO/pull/3) |
 
 ## 12. Equipo
 
