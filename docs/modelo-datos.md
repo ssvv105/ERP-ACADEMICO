@@ -1,167 +1,178 @@
 # Modelo de datos — VetCore ERP
 
 **Responsable de esta adaptación:** Santiago Vásconez  
-**Rama de trabajo:** `docs/modelo-datos-ajustado`  
-**Persistencia:** MongoDB Atlas  
-**Alcance:** 3 módulos y 5 colecciones de negocio.
+**Persistencia inicial:** SQLite mediante el ORM de Django  
+**Alcance:** tres aplicaciones y cinco entidades principales, con dos tablas auxiliares normalizadas.
 
 ## 1. Criterios de diseño
 
-- Se utilizan cinco colecciones: `Clientes`, `Mascotas`, `Consultas`, `Productos` y `Movimientos`.
-- MongoDB mantiene su `_id` como identificador interno. Además, cada documento tendrá un código legible para pruebas y sustentación (por ejemplo, `CLI-001`, `MAS-001`, `CON-0001`, `PRO-001`, `MOV-0001`).
-- Las relaciones entre colecciones se representan mediante códigos de referencia explícitos.
-- Los datos que normalmente se consultan junto con su documento principal se guardan como subdocumentos embebidos.
-- No se crean colecciones independientes para usuarios, empleados, citas ni proveedores en esta entrega.
+- Se mantienen cinco entidades principales: `Clientes`, `Mascotas`, `Consultas`, `Productos` y `Movimientos`.
+- Cada entidad dispone de un código legible y único: `idCliente`, `idMascota`, `idConsulta`, `idProducto` e `idMovimiento`.
+- Las relaciones se implementan mediante claves foráneas de Django, no mediante referencias de texto sin integridad referencial.
+- Los tratamientos y proveedores alternativos se almacenan en tablas auxiliares porque SQLite es una base relacional.
+- No se crean entidades independientes para usuarios, empleados ni citas. Se utiliza la autenticación integrada de Django y se excluye la agenda del alcance actual.
 
-## 2. Colecciones
+## 2. Entidades principales
 
-### 2.1 `Clientes` — módulo Clientes y mascotas
+### 2.1 Clientes — aplicación `clientes`
 
-| Campo | Tipo sugerido | Regla / descripción |
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `_id` | ObjectId | Identificador interno de MongoDB. |
-| `idCliente` | string | Código único, por ejemplo `CLI-001`. |
-| `cedula` | string | Identificación del propietario; única cuando aplique. |
-| `nombres` | string | Nombres y apellidos del propietario. |
-| `telefono` | string | Teléfono de contacto. |
-| `correo` | string | Correo electrónico; opcional si el negocio lo permite. |
-| `direccion` | string | Dirección; opcional. |
-| `estado` | string | Estado del registro, por ejemplo activo/inactivo. |
+| `idCliente` | CharField | Código único generado por el sistema. |
+| `cedula` | CharField | Identificación del propietario; opcional en el registro. |
+| `nombres` | CharField | Nombres y apellidos. |
+| `telefono` | CharField | Teléfono de contacto. |
+| `correo` | EmailField | Correo electrónico opcional. |
+| `direccion` | CharField | Dirección opcional. |
+| `estado` | CharField | Estado del registro, activo o inactivo. |
 
-### 2.2 `Mascotas` — módulo Clientes y mascotas
+### 2.2 Mascotas — aplicación `clientes`
 
-| Campo | Tipo sugerido | Regla / descripción |
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `_id` | ObjectId | Identificador interno de MongoDB. |
-| `idMascota` | string | Código único, por ejemplo `MAS-001`. |
-| `idCliente` | string | Referencia a `Clientes.idCliente`; cada mascota tiene un propietario registrado. |
-| `nombre` | string | Nombre de la mascota. |
-| `especie` | string | Especie (perro, gato, etc.). |
-| `raza` | string | Raza; puede ser desconocida o no aplicable. |
-| `sexo` | string | Sexo de la mascota. |
-| `fechaNacimiento` | date | Fecha de nacimiento, si se conoce. |
-| `peso` | number | Peso registrado; opcional y sujeto a actualización. |
-| `alergias` | array[string] | Alergias conocidas. |
-| `condicionesCronicas` | array[string] | Condiciones crónicas conocidas. |
-| `estado` | string | Estado del registro. |
+| `idMascota` | CharField | Código único generado por el sistema. |
+| `cliente` | ForeignKey | Relación obligatoria con `Clientes.idCliente`. |
+| `nombre` | CharField | Nombre de la mascota. |
+| `especie` | CharField | Especie (perro, gato, etc.). |
+| `raza` | CharField | Raza; opcional. |
+| `sexo` | CharField | Sexo de la mascota; opcional. |
+| `fechaNacimiento` | DateField | Fecha de nacimiento; opcional. |
+| `peso` | DecimalField | Peso registrado; opcional. |
+| `alergias` | JSONField | Lista de alergias conocidas. |
+| `condicionesCronicas` | JSONField | Lista de condiciones crónicas conocidas. |
+| `estado` | CharField | Estado del registro. |
 
-### 2.3 `Consultas` — módulo Gestión médica
+### 2.3 Consultas — aplicación `medicina`
 
-| Campo | Tipo sugerido | Regla / descripción |
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `_id` | ObjectId | Identificador interno de MongoDB. |
-| `idConsulta` | string | Código único, por ejemplo `CON-0001`. |
-| `idMascota` | string | Referencia a `Mascotas.idMascota`. |
-| `veterinario` | string | Nombre o identificador de usuario Django del veterinario responsable; no requiere colección `Empleados`. |
-| `especialidad` | string | Especialidad registrada para los reportes MIS. |
-| `fecha` | date | Fecha y hora de la consulta. |
-| `diagnostico` | string | Diagnóstico clínico. |
-| `observaciones` | string | Notas adicionales; opcional. |
-| `tratamientos` | array[object] | Tratamientos embebidos descritos abajo. |
+| `idConsulta` | CharField | Código único generado por el sistema. |
+| `mascota` | ForeignKey | Relación obligatoria con `Mascotas.idMascota`. |
+| `veterinario` | CharField | Nombre o identificador del veterinario responsable. |
+| `especialidad` | CharField | Especialidad utilizada para el indicador MIS. |
+| `fecha` | DateTimeField | Fecha y hora de la consulta. |
+| `diagnostico` | TextField | Diagnóstico clínico obligatorio. |
+| `observaciones` | TextField | Notas adicionales opcionales. |
 
-Cada elemento de `tratamientos`:
+Los tratamientos se guardan en la tabla auxiliar `TratamientosConsulta`, descrita en la sección 3.
 
-| Campo | Tipo sugerido | Regla / descripción |
+### 2.4 Productos — aplicación `inventario`
+
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `idProducto` | string | Referencia a `Productos.idProducto`. |
-| `cantidad` | number | Cantidad aplicada; debe ser mayor que cero. |
-| `indicaciones` | string | Indicaciones del tratamiento; opcional. |
-| `idMovimiento` | string | Referencia al movimiento de salida generado por este tratamiento. |
+| `idProducto` | CharField | Código único generado por el sistema. |
+| `nombre` | CharField | Nombre o descripción del producto. |
+| `tipo` | CharField | Medicamento, vacuna o insumo. |
+| `existencia` | DecimalField | Stock disponible; no puede ser negativo. |
+| `stockMinimo` | DecimalField | Umbral para alertas y reposición; no negativo. |
+| `fechaCaducidad` | DateField | Fecha de vencimiento cuando aplique. |
+| `activo` | BooleanField | Indica si el producto puede utilizarse. |
+| `costo` | DecimalField | Costo unitario de referencia para inventario y DSS. |
 
-La consulta contiene los tratamientos porque se muestran como parte del historial clínico de la mascota. Cada tratamiento conserva la referencia al movimiento de inventario que produjo.
+Los proveedores alternativos se guardan en la tabla auxiliar `ProveedoresAlternativos`.
 
-### 2.4 `Productos` — módulo Inventario
+### 2.5 Movimientos — aplicación `inventario`
 
-| Campo | Tipo sugerido | Regla / descripción |
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `_id` | ObjectId | Identificador interno de MongoDB. |
-| `idProducto` | string | Código único, por ejemplo `PRO-001`. |
-| `nombre` | string | Nombre comercial o descripción del producto. |
-| `tipo` | string | `medicamento`, `vacuna` o `insumo`. |
-| `existencia` | number | Stock disponible; no puede ser negativo. |
-| `stockMinimo` | number | Umbral para alertas y decisiones de reposición. |
-| `fechaCaducidad` | date | Fecha de vencimiento cuando aplique; debe validarse antes de una salida clínica. |
-| `activo` | boolean | Indica si el producto puede utilizarse. |
-| `costo` | number | Costo unitario de referencia para inventario y DSS. |
-| `proveedores` | array[object] | Alternativas de proveedor embebidas para la comparación DSS. |
+| `idMovimiento` | CharField | Código único generado por el sistema. |
+| `producto` | ForeignKey | Relación obligatoria con `Productos.idProducto`. |
+| `tipo` | CharField | Entrada o salida. |
+| `cantidad` | DecimalField | Cantidad movida; siempre mayor que cero. |
+| `fecha` | DateTimeField | Fecha y hora del movimiento. |
+| `consulta` | ForeignKey | Relación opcional con `Consultas.idConsulta`; se utiliza en salidas originadas por tratamientos. |
+| `responsable` | CharField | Usuario o persona responsable del movimiento. |
+| `observacion` | CharField | Motivo o detalle opcional. |
 
-Cada elemento de `proveedores` puede contener `nombre`, `precioUnitario`, `diasEntrega` y `pedidoMinimo`. Se mantiene embebido porque el alcance contempla comparar alternativas de abastecimiento, no desarrollar un módulo completo de compras.
+La tabla independiente permite consultar el kardex por producto y período sin perder el historial.
 
-### 2.5 `Movimientos` — módulo Inventario
+## 3. Tablas auxiliares normalizadas
 
-| Campo | Tipo sugerido | Regla / descripción |
+### 3.1 TratamientosConsulta — aplicación `medicina`
+
+| Campo | Tipo Django | Regla / descripción |
 |---|---|---|
-| `_id` | ObjectId | Identificador interno de MongoDB. |
-| `idMovimiento` | string | Código único, por ejemplo `MOV-0001`. |
-| `idProducto` | string | Referencia a `Productos.idProducto`. |
-| `tipo` | string | `entrada` o `salida`. |
-| `cantidad` | number | Cantidad movida; siempre mayor que cero. |
-| `fecha` | date | Fecha y hora del movimiento. |
-| `idConsulta` | string | Referencia opcional a `Consultas.idConsulta`; se informa en salidas originadas por tratamientos. |
-| `responsable` | string | Usuario Django que registra el movimiento, cuando corresponda. |
-| `observacion` | string | Motivo o detalle; opcional. |
+| `consulta` | ForeignKey | Consulta a la que pertenece el tratamiento. |
+| `producto` | ForeignKey | Producto utilizado. |
+| `cantidad` | DecimalField | Cantidad aplicada; mayor que cero. |
+| `indicaciones` | CharField | Indicaciones opcionales. |
+| `movimiento` | OneToOneField | Movimiento de salida generado por este tratamiento. |
 
-La colección separada permite consultar el kardex por producto y por período sin hacer crecer indefinidamente el documento de producto.
+Esta tabla reemplaza los tratamientos embebidos. Permite consultar el historial clínico y mantener una relación verificable con el movimiento de inventario correspondiente.
 
-## 3. Relaciones y trazabilidad
+### 3.2 ProveedoresAlternativos — aplicación `inventario`
 
-- `Clientes (1) → (N) Mascotas`, mediante `Mascotas.idCliente`.
-- `Mascotas (1) → (N) Consultas`, mediante `Consultas.idMascota`.
-- `Productos (1) → (N) Movimientos`, mediante `Movimientos.idProducto`.
-- `Consultas (1) → (N) Movimientos`, mediante `Movimientos.idConsulta` para salidas originadas por tratamientos.
-- `Consultas.tratamientos[].idMovimiento` permite volver desde cada tratamiento al movimiento que generó.
+| Campo | Tipo Django | Regla / descripción |
+|---|---|---|
+| `producto` | ForeignKey | Producto al que ofrece alternativa el proveedor. |
+| `nombre` | CharField | Nombre del proveedor. |
+| `precioUnitario` | DecimalField | Precio unitario ofertado. |
+| `diasEntrega` | PositiveIntegerField | Plazo estimado de entrega. |
+| `pedidoMinimo` | PositiveIntegerField | Cantidad mínima de compra. |
 
-**Trazabilidad bidireccional:** desde una consulta se identifican los movimientos de sus tratamientos; desde un movimiento de salida se identifica la consulta que lo originó.
+Esta tabla permite comparar al menos dos alternativas de proveedor en el DSS sin desarrollar un módulo completo de compras.
 
-## 4. Reglas de negocio del TPS
+## 4. Relaciones y trazabilidad
 
-Al registrar una consulta con tratamientos, el sistema debe validar cada producto antes de confirmar la operación:
+- `Clientes (1) → (N) Mascotas`, mediante `Mascota.cliente`.
+- `Mascotas (1) → (N) Consultas`, mediante `Consulta.mascota`.
+- `Productos (1) → (N) Movimientos`, mediante `Movimiento.producto`.
+- `Consultas (1) → (N) Movimientos`, mediante `Movimiento.consulta`.
+- `Consultas (1) → (N) TratamientosConsulta`.
+- `Productos (1) → (N) TratamientosConsulta`.
+- Cada `TratamientosConsulta` se relaciona con un único `Movimiento` mediante `movimiento`.
+- `Productos (1) → (N) ProveedoresAlternativos`.
 
-1. La cantidad solicitada debe ser mayor que cero.
-2. El producto debe existir y estar activo.
-3. El producto no debe estar vencido, cuando tenga fecha de caducidad.
-4. La existencia debe ser suficiente.
-5. Si todas las validaciones son correctas, se guarda la consulta, se registra un movimiento de salida por cada producto aplicado y se actualiza la existencia.
-6. Si una validación falla, no se debe guardar parcialmente la consulta ni modificar el inventario. La operación debe ejecutarse de forma atómica o con un mecanismo de compensación que garantice ese resultado.
+**Trazabilidad bidireccional:** desde una consulta se identifican sus tratamientos y movimientos de salida; desde un movimiento se identifica la consulta que lo originó.
 
-Las entradas de inventario crean movimientos de tipo `entrada` y aumentan la existencia. Las salidas disminuyen la existencia.
+## 5. Reglas de negocio del TPS
 
-## 5. Datos para los indicadores MIS
+Al registrar una consulta con tratamientos, el sistema debe validar:
 
-El modelo conserva los campos necesarios para las dos áreas de información gerencial acordadas:
+1. La mascota debe existir y estar activa.
+2. El diagnóstico es obligatorio.
+3. Cada tratamiento debe indicar un producto existente.
+4. La cantidad solicitada debe ser mayor que cero.
+5. El producto debe estar activo y no debe estar vencido, cuando tenga fecha de caducidad.
+6. La existencia debe ser suficiente para cubrir la cantidad solicitada.
+7. Si todo es válido, se guarda la consulta, se registra cada tratamiento, se crea un movimiento de salida y se descuenta la existencia.
+8. Si una validación falla, no se debe guardar parcialmente la consulta ni modificar el inventario.
 
-### Área de inventario
-- Consumo por producto: suma de cantidades de movimientos de tipo `salida` agrupadas por producto y período.
-- Cobertura de stock: existencia actual dividida para el consumo diario promedio del período analizado. Si no existe consumo, mostrar “sin consumo”.
+Las operaciones se ejecutan con `django.db.transaction.atomic`, de forma que los cambios se confirman juntos o se revierten juntos.
 
-### Área de gestión médica
-- Consultas por especialidad: conteo de documentos de `Consultas` agrupado por `especialidad` y período.
-- Consultas por día de la semana: conteo de documentos de `Consultas` agrupado por día de la semana y período.
+Las entradas de inventario aumentan la existencia y crean un movimiento de tipo `entrada`. Las salidas disminuyen la existencia y crean un movimiento de tipo `salida`.
 
-Estas cuatro medidas se presentan como dos áreas o grupos de indicadores (inventario y actividad médica), para mantener alineación con la rúbrica que solicita dos indicadores MIS y, a la vez, incluir los dos enfoques seleccionados por el equipo.
+## 6. Datos para los dos indicadores MIS
 
-## 6. Decisiones de alcance
+| Indicador | Fórmula | Período | Pregunta de gestión |
+|---|---|---|---|
+| Consumo de inventario por producto | Suma de cantidades de movimientos de tipo salida, agrupadas por producto | Mensual | ¿Qué productos tienen mayor consumo? |
+| Consultas por especialidad | Conteo de consultas agrupadas por especialidad | Mensual | ¿Qué especialidades concentran más consultas? |
+
+## 7. Decisiones de alcance
 
 | Elemento | Decisión | Justificación |
 |---|---|---|
-| Usuarios | Autenticación integrada de Django | Evita duplicar credenciales y roles en una colección propia. |
-| Empleados | No se crea colección | El responsable se identifica mediante el usuario Django y el campo `veterinario` en la consulta. |
-| Citas | Fuera del alcance actual | La entrega prioriza consultas médicas e inventario; no se programa agenda. |
-| Proveedores | Subdocumentos en `Productos` | Suficiente para comparar alternativas del DSS sin implementar compras. |
-| Tratamientos | Subdocumentos en `Consultas` | Se consultan junto con el historial médico. |
-| Movimientos | Colección independiente | Mantiene historial de kardex y trazabilidad de entradas y salidas. |
+| Usuarios | Autenticación integrada de Django | Evita duplicar credenciales y permisos. |
+| Empleados | No se crea entidad independiente | El responsable se identifica con el usuario o nombre registrado en la consulta. |
+| Citas | Fuera del alcance actual | La entrega prioriza consultas médicas e inventario. |
+| Proveedores | Tabla auxiliar relacionada con Productos | Permite comparar alternativas para el DSS. |
+| Tratamientos | Tabla auxiliar relacionada con Consultas, Productos y Movimientos | Mantiene normalización y trazabilidad. |
+| Movimientos | Entidad independiente | Conserva el kardex de entradas y salidas. |
 
-## 7. Consideraciones de implementación
+## 8. Consideraciones de implementación
 
-- Los códigos legibles deben tener una restricción de unicidad.
-- Los campos de cantidad y existencia deben validarse en la lógica de negocio; no aceptar valores negativos.
-- Las fechas deben almacenarse como fechas BSON y mostrarse con una zona horaria coherente.
-- Los cambios de consulta, movimientos y existencias deben mantenerse consistentes ante errores.
-- Los nombres de campos podrán adaptarse a la convención de código que adopte el equipo, sin alterar las relaciones ni las reglas de negocio.
+- Los códigos legibles deben tener restricción de unicidad.
+- Las claves foráneas mantienen la integridad de las relaciones.
+- Las cantidades y existencias deben validarse para impedir valores negativos o iguales a cero donde no corresponda.
+- Los cambios de consulta, tratamientos, movimientos y existencias deben mantenerse consistentes ante errores.
+- Los nombres de los atributos podrán ajustarse a las convenciones del código, sin alterar las relaciones ni las reglas de negocio.
 
 ---
+
 **Historial de cambios**
 
 | Fecha | Cambio | Responsable |
 |---|---|---|
-| 1 dic 2026 | Adaptación del modelo de ocho a cinco colecciones, relaciones, reglas TPS y datos para MIS | Santiago Vásconez |
+| 1 dic 2026 | Adaptación del modelo a cinco entidades principales y definición de relaciones, reglas TPS y datos MIS | Santiago Vásconez |
+| 1 dic 2026 | Adaptación del modelo documental a Django + SQLite y normalización de tratamientos y proveedores | Santiago Vásconez |
