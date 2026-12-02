@@ -1,23 +1,84 @@
-## Alcance de la entrega
+# VetCore ERP
+### Sistema de gestión para clínicas veterinarias
 
-Para esta entrega se desarrollan tres módulos de negocio, con dos niveles de profundidad, más una aplicación común (`core`) que provee la página de inicio y las plantillas base. Los módulos completos sostienen el flujo integrado que se demuestra en la sustentación. El módulo básico da el apoyo necesario.
+> Proyecto final de **Fundamentos de Sistemas de Información** — PUCE
+> Docente: Mgtr. Sebastián Felipe Tamayo Proaño
+> **Sustentación:** miércoles 9 de diciembre de 2026 · **Entrega final:** viernes 11 de diciembre de 2026, 09h00
+
+---
+
+## 1. Sobre el proyecto
+
+**VetCore ERP** es un ERP para clínicas veterinarias desarrollado en **Django** con persistencia en **SQLite** mediante el ORM de Django. Integra la atención médica con el inventario: cuando un veterinario aplica un medicamento o una vacuna en una consulta, el stock se descuenta en el inventario y el movimiento queda enlazado a la consulta que lo originó.
+
+**Problema que resuelve:** en una clínica, la atención médica y el control de medicamentos suelen manejarse por separado. Eso produce stock que no coincide con lo que realmente se usó, medicamentos que se agotan sin aviso y compras decididas sin datos.
+
+## 2. Alcance de la entrega
 
 | Módulo | Nivel | Operaciones |
 |---|---|---|
-| **Medicina** | Completo | Registrar consultas y tratamientos, consultar historial. Incluye las consultas para los indicadores del MIS. |
-| **Inventario y almacén** | Completo | Registrar productos, registrar entradas, consultar existencias y movimientos (kardex). |
-| **Clientes y mascotas** | Básico | Registrar y consultar propietarios y mascotas. |
+| **Gestión médica** | Completo | Registrar consultas con sus tratamientos (medicamento o vacuna + cantidad) y consultar el historial de una mascota. |
+| **Inventario** | Completo | Registrar productos, registrar entradas de stock, consultar existencias y kardex (movimientos). |
+| **Clientes y mascotas** | Básico | Registrar y consultar propietarios y sus mascotas (datos base para las consultas). |
 
+Fuera de esta entrega (ampliaciones futuras): agenda y citas, compras, finanzas y gestión administrativa propia. Los usuarios se manejan con el sistema de autenticación que ya incluye Django.
 
-Los demás módulos del proyecto original (compras y proveedores, finanzas y contabilidad) quedan fuera de esta entrega y se plantean como ampliaciones futuras.
+## 3. Flujo integrado (TPS)
 
-## Tecnologías
+**Responsables:** Veterinario, Encargado de inventario y el Sistema.
 
-- Django 6.1 (Python)
-- SQLite (persistencia inicial, vía Django ORM)
-- Bootstrap 5.3 (interfaz)
+**Caso válido**
+1. El veterinario selecciona una mascota y registra una consulta.
+2. Agrega un tratamiento: un producto del inventario (medicamento o vacuna) y su cantidad.
+3. El sistema valida las reglas del negocio:
+   - la cantidad es mayor a 0,
+   - el producto está activo,
+   - el producto no está vencido,
+   - hay stock suficiente.
+4. Si todo es válido: guarda la consulta, crea un **movimiento de salida** enlazado a la consulta que lo originó y descuenta la existencia del producto.
+5. Muestra un mensaje de confirmación.
 
-## Arquitectura de aplicaciones
+**Excepción:** si el stock es insuficiente o el producto está vencido, la operación se rechaza, se muestra el motivo y **no se guarda ni se descuenta nada**.
+
+**Efecto verificable entre módulos:** en Inventario baja la existencia y el kardex muestra el movimiento enlazado a la consulta.
+
+## 4. Información gerencial (MIS)
+
+La entrega define **dos indicadores**, cada uno con fórmula, período y pregunta de gestión:
+
+| Indicador | Fórmula | Período | Pregunta de gestión |
+|---|---|---|---|
+| **Consumo de productos** | Unidades consumidas del producto ÷ total de unidades consumidas en el período | Mensual | ¿Qué productos rotan más y cuánto reponer? |
+| **Consultas por especialidad** | Consultas de la especialidad ÷ total de consultas del período | Mensual | ¿Qué especialidades tienen más demanda? |
+
+## 5. Apoyo a decisiones (DSS)
+
+- **Decisión:** cómo reponer un medicamento para el próximo mes.
+- **Alternativas:** proveedores alternativos registrados por producto (`ProveedoresAlternativos`), comparados por precio unitario, días de entrega y pedido mínimo.
+- **Datos del ERP:** consumo registrado por las consultas, existencia actual, stock mínimo y proveedores alternativos.
+- **Restricciones:** presupuesto disponible y vida útil del producto.
+- **Comparación:** costo total y riesgo de quedarse sin stock mientras llega el pedido.
+- **Supuesto que se varía:** la demanda sube un 30 % → se muestra cómo cambia la recomendación.
+
+## 6. Modelo de datos (resumen)
+
+Siete modelos relacionales sobre SQLite, distribuidos en tres aplicaciones:
+
+| App | Modelo | Rol |
+|---|---|---|
+| `clientes` | `Cliente` | Propietario de una o más mascotas |
+| `clientes` | `Mascota` | Paciente de la clínica |
+| `inventario` | `Producto` | Medicamento, vacuna o insumo con existencia |
+| `inventario` | `Movimiento` | Entrada o salida de inventario (kardex) |
+| `inventario` | `ProveedoresAlternativos` | Alternativas de reposición para el DSS |
+| `medicina` | `Consulta` | Atención clínica de una mascota |
+| `medicina` | `TratamientosConsulta` | Producto aplicado en una consulta |
+
+**Trazabilidad en los dos sentidos:** `Movimiento.consulta` indica qué consulta originó la salida, y `TratamientosConsulta.movimiento` (`OneToOneField`) indica qué movimiento generó cada tratamiento, de modo que un movimiento no pueda quedar asociado a dos tratamientos.
+
+El detalle de campos, relaciones, reglas del TPS y decisiones de diseño se encuentra en [`docs/modelo-datos.md`](docs/modelo-datos.md). La arquitectura de aplicaciones, rutas y pruebas está en [`docs/arquitectura.md`](docs/arquitectura.md). El BPMN va en `docs/bpmn` *(pendiente)*.
+
+## 7. Arquitectura de aplicaciones
 
 | App | Responsabilidad | Modelos |
 |---|---|---|
@@ -26,49 +87,7 @@ Los demás módulos del proyecto original (compras y proveedores, finanzas y con
 | `inventario` | Existencias, kardex y proveedores de reposición | `Producto`, `Movimiento`, `ProveedoresAlternativos` |
 | `medicina` | Atención clínica y tratamientos | `Consulta`, `TratamientosConsulta` |
 
-La estructura detallada de aplicaciones, rutas y pruebas está en
-[docs/arquitectura.md](docs/arquitectura.md).
-
-## Flujo integrado (TPS)
-
-1. El veterinario selecciona una mascota y registra una consulta.
-2. Agrega un tratamiento: un medicamento o vacuna del inventario y su cantidad.
-3. El sistema valida las reglas del negocio: cantidad mayor a 0, producto activo, no vencido y con stock suficiente.
-4. Si es válido, guarda la consulta, registra un movimiento de salida de inventario enlazado a la consulta y descuenta la existencia.
-5. **Excepción:** si el producto no tiene stock suficiente o está vencido, la operación se rechaza, se muestra el motivo y no se modifica el inventario.
-
-Datos compartidos entre módulos: `Mascota`, `Consulta`, `Producto` y `Movimiento`, mediante claves foráneas del modelo relacional.
-
-## Información gerencial (MIS)
-
-| Indicador | Fórmula | Período | Pregunta de gestión |
-|---|---|---|---|
-| Consumo de productos | Unidades consumidas del producto ÷ total de unidades consumidas en el período | Mensual | ¿Qué productos rotan más y cuánto reponer? |
-| Consultas por especialidad | Consultas de la especialidad ÷ total de consultas del período | Mensual | ¿Qué especialidades tienen más demanda? |
-
-## Apoyo a decisiones (DSS)
-
-- **Decisión:** cómo reponer un medicamento el próximo mes.
-- **Alternativas:** proveedores alternativos registrados por producto (`ProveedoresAlternativos`), comparados por precio unitario, días de entrega y pedido mínimo.
-- **Datos del ERP:** consumo registrado por las consultas, existencia, stock mínimo y proveedores alternativos.
-- **Restricciones:** presupuesto y vida útil del producto.
-- **Variación de un supuesto:** aumento de la demanda en 30 %, y cómo cambia la recomendación.
-
-## Análisis del sistema de información
-
-_Pendiente: problema, usuarios, necesidades de información, justificación del ERP y seguimiento de un dato desde el TPS hasta el MIS y el DSS._
-
-## BPMN y modelo de datos
-
-- BPMN: _pendiente (carpeta `docs/`)_
-- Arquitectura: [docs/arquitectura.md](docs/arquitectura.md) — mapa de aplicaciones, modelos, rutas y pruebas.
-- Modelo de datos: [docs/modelo-datos.md](docs/modelo-datos.md)
-  - **Persistencia:** SQLite mediante el ORM de Django, con migraciones versionadas y claves primarias `BigAutoField`.
-  - **Cobertura:** cinco entidades principales (`Cliente`, `Mascota`, `Producto`, `Movimiento`, `Consulta`) y dos auxiliares (`TratamientosConsulta`, `ProveedoresAlternativos`), distribuidas en las aplicaciones `clientes`, `inventario` y `medicina`.
-  - **Trazabilidad TPS:** cada `TratamientosConsulta` referencia mediante `OneToOneField` el `Movimiento` de salida que originó; así un movimiento no puede quedar asociado a dos tratamientos. El kardex se consulta desde `Movimiento`, con referencia opcional a la `Consulta`.
-  - **Fuera de alcance (ampliaciones futuras):** agenda y citas, compras y proveedores como módulo independiente, finanzas y contabilidad.
-
-## Estado actual
+## 8. Estado actual
 
 La entrega se encuentra en **preparación técnica**. Esto es lo que existe hoy:
 
@@ -96,7 +115,16 @@ Pendiente de implementación:
 > responder 404** porque todavía no tienen vistas implementadas. Solo la página
 > de inicio (`/`) y el administrador (`/admin/`) están operativos.
 
-## Instrucciones de ejecución y datos de prueba
+## 9. Tecnologías
+
+| Herramienta | Versión |
+|---|---|
+| Python | 3.12 o superior (verificado con 3.15.2) |
+| Django | 6.1.3 |
+| Base de datos | SQLite (incluida con Python, vía ORM de Django) |
+| Bootstrap | 5.3 (CDN) |
+
+## 10. Instrucciones de ejecución y datos de prueba
 
 ### Requisitos previos
 
@@ -225,12 +253,76 @@ captura aún no están implementados. Cuando se completen, esta sección documen
 - **Caso de excepción:** intentar un tratamiento con stock insuficiente o con un
   producto vencido, verificando que la operación se rechaza y que el inventario no cambia.
 
-## Equipo y aportes
+## 11. Cómo trabajamos en GitHub
 
-| Integrante | Rol | Tareas asignadas | Aporte | Evidencia |
+1. **Nadie trabaja directo en `main` ni en `dev`.**
+   - `main` = versión estable para la entrega.
+   - `dev` = donde se junta el trabajo de todos.
+2. **Una rama por tarea**, creada desde el `dev` más reciente:
+   ```bash
+   git checkout dev
+   git pull origin dev
+   git checkout -b feat/nombre-de-la-tarea
+   ```
+3. Se hacen commits pequeños con mensajes claros y se sube la rama:
+   ```bash
+   git push -u origin feat/nombre-de-la-tarea
+   ```
+4. Se abre un **Pull Request hacia `dev`**. **Leonardo (Supervisor)** revisa el cambio y lo aprueba antes de fusionarlo. Cada PR queda como evidencia de qué se hizo, cuándo y quién lo integró.
+5. Al final, cuando `dev` está estable, se fusiona `dev` → `main`.
+
+**Nombres de ramas:** `feat/...` para funcionalidades, `docs/...` para documentación, `fix/...` para correcciones.
+
+## 12. Plan de trabajo
+
+| Fecha | Tarea | Rama | Responsable |
+|---|---|---|---|
+| Lun 30 nov | Plan del proyecto en este README | `docs/readme-plan` | Henry |
+| Mar 1 dic | Modelo de datos y diagrama | `docs/modelo-datos` | Henry |
+| Mar 1 – Mié 2 dic | Diagrama BPMN (responsables, decisión y excepción) | `docs/bpmn` | Leonardo |
+| Mié 2 dic | Proyecto Django base sobre SQLite (preparación técnica publicada en `dev`) | `feat/django-base` | Henry |
+| Jue 3 dic | Clientes, mascotas e inventario | `feat/clientes-inventario` | Henry |
+| Vie 4 dic | Consulta médica, TPS y excepción | `feat/consulta-tps` | Henry |
+| Sáb 5 dic | MIS (2 indicadores) y DSS | `feat/mis-dss` | Henry |
+| Dom 6 dic | Interfaz Bootstrap y mensajes | `feat/interfaz` | Henry |
+| Dom 6 dic | Datos de prueba (caso válido y excepción) | `feat/datos-prueba` | Santiago |
+| Lun 7 dic | README final, documento Word y merge `dev` → `main` | `docs/readme-final` | Santiago + Henry |
+| Mar 8 dic | Ensayo de la sustentación | — | Todos |
+| **Mié 9 dic** | **Sustentación** | — | Todos |
+| Vie 11 dic, 09h00 | Entrega final | — | Todos |
+
+Tareas permanentes: **Santiago** administra el repositorio y protege `main`; **Leonardo** revisa los Pull Requests.
+
+## 13. Lista de verificación (rúbrica)
+
+- [ ] Análisis del sistema de información: problema, usuarios, justificación del ERP, TPS → MIS → DSS (20)
+- [ ] BPMN con responsables, decisión y excepción, y modelo de datos (15)
+- [ ] Dos módulos con operaciones propias, efecto entre módulos y trazabilidad (20)
+- [ ] MIS: dos indicadores/áreas con fórmula, período y pregunta (10)
+- [ ] DSS: decisión, alternativas con datos y variación de un supuesto (10)
+- [ ] Persistencia en SQLite desde Django (10)
+- [ ] Gestión del equipo: roles, aportes verificables, revisión (5)
+- [ ] Interfaz: navegación, pantallas legibles, mensajes (5)
+- [ ] Caso válido y excepción demostrados, ejecución reproducible (5)
+
+## 14. Registro de cambios
+
+| Fecha | Cambio | Responsable | Evidencia |
+|---|---|---|---|
+| 30 nov 2026 | Plan inicial del proyecto, alcance, TPS, MIS y DSS | Henry Ariel Ramírez | PR #1 |
+| 1 dic 2026 | Adaptación del modelo de datos a cinco colecciones; actualización de relaciones, reglas TPS y métricas MIS | **Santiago Vásconez** | PR #2 |
+| 2 dic 2026 | Preparación técnica: 4 apps, rutas, plantillas Bootstrap, pruebas y documentación; modelo migrado a SQLite (7 modelos relacionales) | **Santiago Vásconez** | commit `0fe512d` |
+
+## 15. Pendiente para la entrega final
+
+- Análisis del sistema de información
+- Datos de prueba con el resultado esperado
+- Enlaces a la evidencia de cada integrante
+
+## 16. Equipo
+
+| Integrante | Rol | Tareas | Aporte | Evidencia |
 |---|---|---|---|---|
-| Santiago Vásconez | Administrador | Repositorio y ramas, modelo de datos, base visual, README | _pendiente_ | _enlace_ |
-| Henry Ariel Ramírez | Programador | Módulos y TPS en Django | _pendiente_ | _enlace_ |
-| Leonardo Cruz | Supervisor | Revisión e integración del trabajo | _pendiente_ | _enlace_ |
-
-**Revisión e integración:** los cambios se suben en ramas por integrante, se revisan mediante Pull Request y se integran en `dev`. `main` queda como rama estable de entrega.
+| Santiago Vásconez | Administrador | Repositorio, protección de `main`, datos de prueba, README final, documento Word | *pendiente* | *enlace* |
+| Henry Ariel Ramírez | Programador | Modelo de datos, proyecto Django, módulos, TPS, MIS, DSS, interfaz | *pendiente* | *enlace* |
+| Leonardo Cruz | Supervisor | Diagrama BPMN y revisión de Pull Requests | *pendiente* | *enlace* |

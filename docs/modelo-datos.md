@@ -197,3 +197,11 @@ restricción de pedido mínimo.
 - Finanzas y contabilidad.
 - Gestión de empleados y usuarios: se usa `auth.User` de Django para
   `registrado_por`.
+
+## Registro de cambios
+
+| Fecha | Cambio | Responsable |
+| :--- | :--- | :--- |
+| 1 dic 2026 | Adaptación del modelo a cinco colecciones (versión anterior); relaciones, reglas TPS y métricas MIS | Santiago Vásconez |
+| 2 dic 2026 | Migración a modelo relacional sobre SQLite: 7 modelos en `clientes`, `inventario` y `medicina`; trazabilidad con `OneToOneField` | Santiago Vásconez |
+
