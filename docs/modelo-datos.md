@@ -175,4 +175,4 @@ Las entradas de inventario aumentan la existencia y crean un movimiento de tipo 
 | Fecha | Cambio | Responsable |
 |---|---|---|
 | 1 dic 2026 | Adaptación del modelo a cinco entidades principales y definición de relaciones, reglas TPS y datos MIS | Santiago Vásconez |
-| 2 dic 2026 | Adaptación del modelo documental a Django + SQLite y normalización de tratamientos y proveedores | Santiago Vásconez |
+| 1 dic 2026 | Adaptación del modelo documental a Django + SQLite y normalización de tratamientos y proveedores | Santiago Vásconez |
