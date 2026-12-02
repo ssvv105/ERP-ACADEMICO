@@ -44,12 +44,16 @@ Fuera de esta entrega (ampliaciones futuras): agenda y citas, compras, finanzas 
 
 ## 4. Información gerencial (MIS)
 
-Ambos indicadores se calculan a partir de los movimientos de salida que genera el TPS.
+Para combinar los dos enfoques elegidos por el equipo sin perder la estructura de la rúbrica, se organizan los indicadores en dos áreas: inventario y actividad médica. Cada área contiene dos métricas complementarias.
 
-| Indicador | Fórmula | Período | Pregunta de gestión |
+| Área / métrica | Fórmula | Período | Pregunta de gestión |
 |---|---|---|---|
-| Consumo por producto | Suma de las cantidades de salida del producto | Mensual | ¿Qué medicamentos y vacunas se consumen más? |
-| Cobertura de stock | Existencia actual ÷ consumo diario promedio (si no hay consumo: "sin consumo") | Últimos 30 días | ¿Para cuántos días alcanza el stock actual? |
+| **Inventario — Consumo por producto** | Suma de cantidades de movimientos de tipo salida, agrupadas por producto | Mensual | ¿Qué medicamentos y vacunas se consumen más? |
+| **Inventario — Cobertura de stock** | Existencia actual ÷ consumo diario promedio (si no hay consumo: “sin consumo”) | Últimos 30 días | ¿Para cuántos días alcanza el stock actual? |
+| **Actividad médica — Consultas por especialidad** | Conteo de consultas agrupadas por especialidad | Mensual | ¿Qué especialidades concentran más consultas? |
+| **Actividad médica — Consultas por día** | Conteo de consultas agrupadas por día de la semana | Mensual | ¿Qué días de la semana tienen mayor demanda? |
+
+La rúbrica solicita dos indicadores MIS; se presentarán como dos áreas de análisis (inventario y actividad médica), con dos métricas de apoyo cada una.
 
 ## 5. Apoyo a decisiones (DSS)
 
@@ -66,15 +70,15 @@ Cinco colecciones en MongoDB:
 
 | Colección | Módulo | Campos principales |
 |---|---|---|
-| `Clientes` | Clientes y mascotas | código (CLI-001), cédula, nombres, teléfono, correo |
-| `Mascotas` | Clientes y mascotas | código (MAS-001), idCliente, nombre, especie, raza, fecha de nacimiento |
-| `Consultas` | Gestión médica | código (CON-0001), idMascota, veterinario, fecha, diagnóstico, **tratamientos** (anidados: idProducto, cantidad, idMovimiento) |
-| `Productos` | Inventario | código (PRO-001), nombre, tipo (medicamento / vacuna / insumo), existencia, stock mínimo, caducidad, activo, **proveedores** (anidados: nombre, precio, días de entrega, pedido mínimo) |
-| `Movimientos` | Inventario | código (MOV-0001), idProducto, tipo (entrada / salida), cantidad, fecha, idConsulta |
+| `Clientes` | Clientes y mascotas | código, cédula, nombres, teléfono, correo |
+| `Mascotas` | Clientes y mascotas | código, idCliente, nombre, especie, raza, fecha de nacimiento |
+| `Consultas` | Gestión médica | código, idMascota, veterinario, especialidad, fecha, diagnóstico, tratamientos embebidos |
+| `Productos` | Inventario | código, nombre, tipo, existencia, stock mínimo, caducidad, activo, proveedores embebidos |
+| `Movimientos` | Inventario | código, idProducto, tipo (entrada / salida), cantidad, fecha, idConsulta |
 
 **Trazabilidad en los dos sentidos:** `Movimientos.idConsulta` indica qué consulta originó la salida, y `Consultas.tratamientos[].idMovimiento` indica qué movimiento generó cada tratamiento.
 
-El modelo completo y su diagrama van en `docs/modelo-datos.md` *(pendiente)*. El BPMN va en `docs/bpmn` *(pendiente)*.
+El detalle de campos, relaciones, reglas del TPS y decisiones de diseño se encuentra en [`docs/modelo-datos.md`](docs/modelo-datos.md). El BPMN va en `docs/bpmn` *(pendiente)*.
 
 ## 7. Tecnologías
 
@@ -101,7 +105,7 @@ El modelo completo y su diagrama van en `docs/modelo-datos.md` *(pendiente)*. El
    ```bash
    git push -u origin feat/nombre-de-la-tarea
    ```
-4. Se abre un **Pull Request hacia `dev`**. Se revisa que funcione y se fusiona (merge). Cada PR queda como evidencia de qué se hizo, cuándo y quién lo integró.
+4. Se abre un **Pull Request hacia `dev`**. **Leonardo (Supervisor)** revisa el cambio y lo aprueba antes de fusionarlo. Cada PR queda como evidencia de qué se hizo, cuándo y quién lo integró.
 5. Al final, cuando `dev` está estable, se fusiona `dev` → `main`.
 
 **Nombres de ramas:** `feat/...` para funcionalidades, `docs/...` para documentación, `fix/...` para correcciones.
@@ -116,7 +120,7 @@ El modelo completo y su diagrama van en `docs/modelo-datos.md` *(pendiente)*. El
 | Mié 2 dic | Proyecto Django base y conexión a MongoDB Atlas | `feat/django-base` | Henry |
 | Jue 3 dic | Clientes, mascotas e inventario | `feat/clientes-inventario` | Henry |
 | Vie 4 dic | Consulta médica, TPS y excepción | `feat/consulta-tps` | Henry |
-| Sáb 5 dic | MIS (2 indicadores) y DSS | `feat/mis-dss` | Henry |
+| Sáb 5 dic | MIS (2 áreas de análisis) y DSS | `feat/mis-dss` | Henry |
 | Dom 6 dic | Interfaz Bootstrap y mensajes | `feat/interfaz` | Henry |
 | Dom 6 dic | Datos de prueba (caso válido y excepción) | `feat/datos-prueba` | Santiago |
 | Lun 7 dic | README final, documento Word y merge `dev` → `main` | `docs/readme-final` | Santiago + Henry |
@@ -124,31 +128,38 @@ El modelo completo y su diagrama van en `docs/modelo-datos.md` *(pendiente)*. El
 | **Mié 9 dic** | **Sustentación** | — | Todos |
 | Vie 11 dic, 09h00 | Entrega final | — | Todos |
 
-Tarea permanente: **Santiago** protege `main` en GitHub (solo se cambia mediante Pull Request).
+Tareas permanentes: **Santiago** administra el repositorio y protege `main`; **Leonardo** revisa los Pull Requests.
 
 ## 10. Lista de verificación (rúbrica)
 
 - [ ] Análisis del sistema de información: problema, usuarios, justificación del ERP, TPS → MIS → DSS (20)
 - [ ] BPMN con responsables, decisión y excepción, y modelo de datos (15)
 - [ ] Dos módulos con operaciones propias, efecto entre módulos y trazabilidad (20)
-- [ ] MIS: dos indicadores con fórmula, período y pregunta (10)
+- [ ] MIS: dos indicadores/áreas con fórmula, período y pregunta (10)
 - [ ] DSS: decisión, alternativas con datos y variación de un supuesto (10)
 - [ ] Persistencia en MongoDB desde Django (10)
 - [ ] Gestión del equipo: roles, aportes verificables, revisión (5)
 - [ ] Interfaz: navegación, pantallas legibles, mensajes (5)
 - [ ] Caso válido y excepción demostrados, ejecución reproducible (5)
 
-## 11. Pendiente para la entrega final
+## 11. Registro de cambios
+
+| Fecha | Cambio | Responsable | Evidencia |
+|---|---|---|---|
+| 30 nov 2026 | Plan inicial del proyecto, alcance, TPS, MIS y DSS | Henry Ariel Ramírez | PR #1 |
+| 1 dic 2026 | Adaptación del modelo de datos a cinco colecciones; actualización de relaciones, reglas TPS y métricas MIS | **Santiago Vásconez** | PR de `docs/modelo-datos-ajustado` (pendiente de revisión) |
+
+## 12. Pendiente para la entrega final
 
 - Análisis del sistema de información
 - Instrucciones de ejecución
 - Datos de prueba con el resultado esperado
 - Enlaces a la evidencia de cada integrante
 
-## 12. Equipo
+## 13. Equipo
 
 | Integrante | Rol | Tareas | Aporte | Evidencia |
 |---|---|---|---|---|
 | Santiago Vásconez | Administrador | Repositorio, protección de `main`, datos de prueba, README final, documento Word | *pendiente* | *enlace* |
 | Henry Ariel Ramírez | Programador | Modelo de datos, proyecto Django, módulos, TPS, MIS, DSS, interfaz | *pendiente* | *enlace* |
-| Leonardo Cruz | Supervisor | Diagrama BPMN | *pendiente* | *enlace* |
+| Leonardo Cruz | Supervisor | Diagrama BPMN y revisión de Pull Requests | *pendiente* | *enlace* |
