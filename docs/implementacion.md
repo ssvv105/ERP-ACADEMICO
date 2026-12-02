@@ -1,62 +1,101 @@
 # Implementación técnica inicial — VetCore ERP
 
 **Rama:** `feat/implementacion-django-base`  
-**Responsable:** Santiago Vásconez  
-**Tecnologías:** Django 6.1, Django MongoDB Backend 6.1 y MongoDB Atlas.
+**Responsable de la adaptación:** Santiago Vásconez  
+**Tecnologías actuales:** Python, Django 6.1 y SQLite.
 
-## Incluido
+## 1. Arquitectura inicial
 
-- Proyecto Django y configuración por variables de entorno.
-- Aplicaciones `clientes`, `inventario` y `medicina`.
-- Cinco colecciones de negocio: `Clientes`, `Mascotas`, `Consultas`, `Productos` y `Movimientos`.
-- Tratamientos embebidos en consultas y proveedores alternativos embebidos en productos.
-- Administración Django para gestionar registros.
-- Servicio de entradas de inventario.
-- Servicio TPS `registrar_consulta`: valida mascota, diagnóstico, producto activo, caducidad y stock; registra consulta, movimiento de salida y descuento de existencia dentro de una transacción MongoDB.
-- Endpoint de salud en `/`.
+El proyecto utiliza Django con tres aplicaciones:
 
-## Preparación local (Windows PowerShell)
+- `clientes`: propietarios y mascotas.
+- `inventario`: productos, proveedores alternativos y movimientos.
+- `medicina`: consultas y tratamientos.
 
-1. Crear y activar el entorno:
+La base de datos inicial es SQLite. El archivo local `db.sqlite3` se crea al ejecutar las migraciones; no se necesita instalar ni configurar un servidor de base de datos.
+
+## 2. Modelo relacional
+
+Se mantienen las cinco entidades principales acordadas:
+
+- `Clientes`
+- `Mascotas`
+- `Consultas`
+- `Productos`
+- `Movimientos`
+
+Para representar relaciones y detalles en una base relacional se añaden dos tablas auxiliares:
+
+- `TratamientosConsulta`: vincula una consulta con cada producto utilizado y con el movimiento de salida generado.
+- `ProveedoresAlternativos`: registra las alternativas de proveedor de cada producto para el análisis DSS.
+
+Las relaciones se implementan con claves foráneas de Django. La trazabilidad del TPS queda representada por la relación entre `Movimiento.consulta` y `TratamientoConsulta.movimiento`.
+
+## 3. Reglas del TPS
+
+La función `medicina.services.registrar_consulta`:
+
+1. Comprueba que la mascota exista y esté activa.
+2. Exige un diagnóstico.
+3. Valida que cada tratamiento tenga un producto y una cantidad mayor que cero.
+4. Comprueba que el producto exista, esté activo, no esté caducado y tenga stock suficiente.
+5. Registra la consulta, descuenta las existencias, crea el movimiento de salida y guarda el detalle del tratamiento.
+
+Toda la operación utiliza `django.db.transaction.atomic`. Si una regla falla, la transacción se revierte y no quedan registros parciales ni descuentos de stock.
+
+La entrada de inventario se realiza mediante `inventario.services.registrar_entrada`, que actualiza la existencia y registra el movimiento dentro de una transacción.
+
+## 4. Preparación local (Windows PowerShell)
+
+1. Crear el entorno virtual:
 
    ```powershell
-   py -3.14 -m venv .venv
+   python -m venv .venv
+   ```
+
+2. Activarlo:
+
+   ```powershell
    .\.venv\Scripts\Activate.ps1
    ```
 
-2. Instalar dependencias:
+3. Instalar dependencias:
 
    ```powershell
    python -m pip install --upgrade pip
    pip install -r requirements.txt
    ```
 
-3. Crear configuración local:
+4. Crear la configuración local:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-4. Editar `.env` con URI de Atlas, nombre de base de datos y clave secreta. No subir `.env` a GitHub.
-
-5. Generar y ejecutar migraciones:
+5. Generar y aplicar las migraciones:
 
    ```powershell
    python manage.py makemigrations clientes inventario medicina
-   python manage.py makemigrations admin auth contenttypes
    python manage.py migrate
    ```
 
-6. Crear administrador y arrancar:
+6. Crear el usuario administrador:
 
    ```powershell
    python manage.py createsuperuser
+   ```
+
+7. Iniciar el servidor:
+
+   ```powershell
    python manage.py runserver
    ```
 
-7. Abrir `http://127.0.0.1:8000/admin/`. La ruta raíz devuelve el estado de salud de la aplicación.
+8. Abrir `http://127.0.0.1:8000/admin/`.
 
-## Ejemplo del TPS
+## 5. Ejemplo de uso del TPS
+
+Los identificadores deben corresponder a registros existentes en la base local.
 
 ```python
 from medicina.services import registrar_consulta
@@ -66,29 +105,34 @@ consulta = registrar_consulta(
     veterinario="Dra. Ana Pérez",
     especialidad="Medicina general",
     diagnostico="Infección leve",
-    tratamientos=[{
-        "idProducto": "PRO-XXXXXXXX",
-        "cantidad": "2",
-        "indicaciones": "Administrar según prescripción",
-    }],
+    tratamientos=[
+        {
+            "idProducto": "PRO-XXXXXXXX",
+            "cantidad": "2",
+            "indicaciones": "Administrar según prescripción",
+        }
+    ],
 )
+
 print(consulta.idConsulta)
 ```
 
-El clúster debe admitir transacciones (por ejemplo, MongoDB Atlas). Django MongoDB Backend requiere su propio `django_mongodb_backend.transaction.atomic`; `django.db.transaction.atomic` no implementa transacciones para este backend.
+## 6. Validación y pendientes
 
-## Pendiente para siguientes incrementos
+Antes de integrar esta base con las ramas de los módulos, ejecutar:
 
-- Formularios y pantallas Bootstrap para los tres módulos.
-- Vistas protegidas por autenticación y permisos.
-- Reportes MIS (consumo, cobertura, consultas por especialidad y por día).
-- Comparador DSS con escenario de demanda +30 %, proveedores, plazos, presupuesto y caducidad.
-- Pruebas de integración con una base MongoDB de pruebas.
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate
+```
+
+La adaptación a SQLite es la base de trabajo inicial. La migración a MongoDB se evaluará después de completar y probar el flujo integrado, considerando el tiempo disponible y el puntaje de persistencia de la rúbrica.
+
+Pendiente para siguientes incrementos:
+
+- Pruebas automatizadas del caso válido y de las excepciones del TPS.
+- Formularios y vistas para los módulos.
+- Reportes MIS y comparador DSS.
 - Datos de demostración.
-
-## Documentación técnica
-
-- [Inicio rápido](https://www.mongodb.com/docs/languages/python/django-mongodb/current/get-started/)
-- [Configuración](https://django-mongodb-backend.readthedocs.io/en/latest/intro/configure/)
-- [Modelos embebidos](https://django-mongodb-backend.readthedocs.io/en/latest/topics/embedded-models/)
-- [Transacciones](https://django-mongodb-backend.readthedocs.io/en/latest/topics/transactions/)
+- Evaluar la migración a MongoDB.
