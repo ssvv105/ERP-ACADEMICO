@@ -8,7 +8,7 @@ from django.utils import timezone
 from clientes.models import Cliente, Mascota
 from inventario.models import Producto, ProveedoresAlternativos
 from medicina.models import Consulta
-from medicina.services import registrar_consulta
+from medicina.services import registrar_consulta_con_tratamientos
 
 
 class Command(BaseCommand):
@@ -45,10 +45,11 @@ class Command(BaseCommand):
                 "raza": "Mestiza",
                 "sexo": "H",
                 "peso": Decimal("12.50"),
+                "fecha_nacimiento": hoy - timedelta(days=3 * 365),
                 "alergias": "Ninguna conocida",
             },
         )
-        Mascota.objects.get_or_create(
+        mascota_michi, _ = Mascota.objects.get_or_create(
             cliente=cliente_carlos,
             nombre="Michi",
             defaults={
@@ -56,8 +57,15 @@ class Command(BaseCommand):
                 "raza": "Criollo",
                 "sexo": "M",
                 "peso": Decimal("4.20"),
+                "fecha_nacimiento": hoy - timedelta(days=2 * 365),
             },
         )
+
+        # Completa la fecha de nacimiento en bases creadas antes de este dato.
+        for mascota, dias in ((mascota_luna, 3 * 365), (mascota_michi, 2 * 365)):
+            if mascota.fecha_nacimiento is None:
+                mascota.fecha_nacimiento = hoy - timedelta(days=dias)
+                mascota.save(update_fields=["fecha_nacimiento"])
 
         datos_productos = [
             {
@@ -95,6 +103,15 @@ class Command(BaseCommand):
                 "fecha_caducidad": None,
                 "vida_util_dias": None,
                 "costo": Decimal("0.20"),
+            },
+            {
+                "nombre": "Meloxicam 2 mg (demo DSS)",
+                "tipo": "medicamento",
+                "existencia": Decimal("12.00"),
+                "stock_minimo": Decimal("4.00"),
+                "fecha_caducidad": hoy + timedelta(days=120),
+                "vida_util_dias": 90,
+                "costo": Decimal("0.80"),
             },
             {
                 "nombre": "Producto sin stock (demo excepción)",
@@ -161,6 +178,33 @@ class Command(BaseCommand):
                     "pedido_minimo": 12,
                 },
             ),
+            (
+                "Solución fisiológica 500 ml",
+                "Distribuidora Insumos Sur",
+                {
+                    "precio_unitario": Decimal("0.17"),
+                    "dias_entrega": 6,
+                    "pedido_minimo": 24,
+                },
+            ),
+            (
+                "Meloxicam 2 mg (demo DSS)",
+                "Distribuidora VetSalud",
+                {
+                    "precio_unitario": Decimal("0.75"),
+                    "dias_entrega": 2,
+                    "pedido_minimo": 10,
+                },
+            ),
+            (
+                "Meloxicam 2 mg (demo DSS)",
+                "Farmacéutica Andina",
+                {
+                    "precio_unitario": Decimal("0.70"),
+                    "dias_entrega": 7,
+                    "pedido_minimo": 6,
+                },
+            ),
         ]
 
         for nombre_producto, nombre_proveedor, valores in proveedores:
@@ -170,27 +214,72 @@ class Command(BaseCommand):
                 defaults={**valores, "activo": True},
             )
 
-        consulta_demo = Consulta.objects.filter(
-            mascota=mascota_luna,
-            diagnostico="Consulta de demostración",
-        ).first()
-
-        if consulta_demo is None:
-            consulta_demo = registrar_consulta(
-                mascota=mascota_luna,
-                especialidad="Medicina general",
-                diagnostico="Consulta de demostración",
-                tratamientos=[
-                    {
-                        "producto": productos["Amoxicilina 250 mg"],
-                        "cantidad": Decimal("2.00"),
-                    }
+        consultas_demo = [
+            {
+                "mascota": mascota_luna,
+                "especialidad": "Medicina general",
+                "diagnostico": "Consulta de demostración",
+                "notas": "Consulta válida creada por el comando poblar_vetcore.",
+                "tratamientos": [("Amoxicilina 250 mg", Decimal("2.00"))],
+            },
+            {
+                "mascota": mascota_michi,
+                "especialidad": "Dermatología",
+                "diagnostico": "Dermatitis alérgica de demostración",
+                "notas": "Caso de demostración para el indicador por especialidad.",
+                "tratamientos": [("Amoxicilina 250 mg", Decimal("1.00"))],
+            },
+            {
+                "mascota": mascota_luna,
+                "especialidad": "Traumatología",
+                "diagnostico": "Control traumatológico de demostración",
+                "notas": "Caso de demostración con un insumo sin caducidad.",
+                "tratamientos": [
+                    ("Solución fisiológica 500 ml", Decimal("2.00"))
                 ],
-                notas="Consulta válida creada por el comando poblar_vetcore.",
+            },
+            {
+                "mascota": mascota_luna,
+                "especialidad": "Traumatología",
+                "diagnostico": "Control de dolor de demostración",
+                "notas": "Caso de demostración para el DSS de reposición.",
+                "tratamientos": [
+                    ("Meloxicam 2 mg (demo DSS)", Decimal("8.00"))
+                ],
+            },
+        ]
+
+        creadas = []
+        for datos in consultas_demo:
+            existente = Consulta.objects.filter(
+                mascota=datos["mascota"],
+                diagnostico=datos["diagnostico"],
+            ).first()
+            if existente is not None:
+                creadas.append(existente)
+                continue
+
+            consulta = registrar_consulta_con_tratamientos(
+                mascota=datos["mascota"],
+                especialidad=datos["especialidad"],
+                diagnostico=datos["diagnostico"],
+                tratamientos_data=[
+                    {
+                        "producto_id": productos[nombre].pk,
+                        "cantidad": cantidad,
+                    }
+                    for nombre, cantidad in datos["tratamientos"]
+                ],
+                notas=datos["notas"],
             )
+            creadas.append(consulta)
 
         self.stdout.write(self.style.SUCCESS("Datos de demostración cargados."))
-        self.stdout.write(f"Consulta válida: {consulta_demo.codigo}")
+        for consulta in creadas:
+            self.stdout.write(
+                f"Consulta {consulta.codigo} - {consulta.especialidad} - "
+                f"{consulta.mascota.nombre}"
+            )
         self.stdout.write(
             "Caso de excepción listo: use 'Ibuprofeno veterinario (vencido)' "
             "o 'Producto sin stock (demo excepción)' en una nueva consulta."

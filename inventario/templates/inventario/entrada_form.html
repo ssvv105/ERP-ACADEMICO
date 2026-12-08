@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Registrar entrada de stock &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'inventario:producto_list' %}">Inventario</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Registrar entrada</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Registrar entrada de stock</h1>
+        <p class="text-body-secondary">
+          La entrada se registra en el kardex con <code>consulta = NULL</code> y
+          actualiza la existencia del producto en una sola transacción.
+        </p>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% for field in form %}
+            {% include "partials/campo.html" with field=field %}
+          {% endfor %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Registrar entrada</button>
+            <a class="btn btn-outline-secondary" href="{% url 'inventario:producto_list' %}">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">Productos con stock bajo</div>
+      <div class="card-body">
+        {% if productos_alerta %}
+          <ul class="list-unstyled mb-0 small">
+            {% for producto in productos_alerta %}
+              <li class="d-flex justify-content-between gap-2 border-bottom py-2">
+                <span>{{ producto.codigo }} &middot; {{ producto.nombre }}</span>
+                <span class="text-nowrap">
+                  {{ producto.existencia }} / {{ producto.stock_minimo }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-body-secondary small mb-0">
+            Ningún producto está por debajo de su stock mínimo.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

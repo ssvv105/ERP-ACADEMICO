@@ -100,33 +100,29 @@ El detalle de campos, relaciones, restricciones y reglas `on_delete` se encuentr
 
 ## 8. Estado actual
 
-La entrega se encuentra en **preparación técnica**. Esto es lo que existe hoy:
+La capa funcional está **operativa** en la rama `feat/modelos-tps-base`:
 
 | Área | Estado |
 |---|---|
 | Proyecto Django 6.1.3 | Configurado |
-| Base de datos SQLite (`db.sqlite3`) | Configurada (se crea al ejecutar las migraciones) |
-| Aplicaciones `core`, `clientes`, `inventario`, `medicina` | Creadas y registradas |
-| Página de inicio con Bootstrap 5.3 | Disponible en `/` |
-| Rutas base de las apps | Incluidas (`/clientes/`, `/inventario/`, `/medicina/`) |
+| Base de datos SQLite (`db.sqlite3`) | Configurada y migrada |
+| Aplicaciones `core`, `clientes`, `inventario`, `medicina` | Con modelos, formularios, vistas y plantillas |
+| Página de inicio con Bootstrap 5.3 | Disponible en `/`, con cifras reales |
+| Rutas funcionales | `/clientes/`, `/inventario/`, `/medicina/`, `/mis/`, `/dss/` |
 | Configuración regional (`es-ec`, `America/Guayaquil`) | Aplicada |
-| Modelo de datos (7 modelos, `PROTECT`, códigos y restricciones) | Aprobado por el equipo; implementación pendiente |
-| Pruebas de humo | 6 pruebas en `core/tests.py` |
+| Modelo de datos (7 modelos, `PROTECT`, códigos y restricciones) | Implementado con migraciones |
+| TPS atómico de consultas y entradas de inventario | Implementado |
+| MIS y DSS | Implementados en `/mis/` y `/dss/` |
+| Administrador | Registrado; consultas, tratamientos y movimientos son de solo lectura |
+| Datos de demostración | `python manage.py poblar_vetcore` (idempotente) |
+| Pruebas automatizadas | 57 pruebas (ejecutar `python manage.py test`) |
 
-Pendiente de implementación:
+Pendiente de ratificación (no bloquea la operación):
 
-- Los siete modelos de negocio y sus migraciones.
-- Las vistas, formularios y plantillas de cada módulo.
-- El registro de los modelos en el administrador, sin exponer el borrado de consultas, tratamientos ni movimientos.
-- El flujo TPS atómico (registrar una consulta y descontar el inventario).
-- Los dos indicadores MIS y la comparación de proveedores del DSS.
-- Las pruebas de integridad, trazabilidad, atomicidad, MIS y DSS.
-- Los datos de prueba del caso válido y del caso de excepción.
-
-> **Importante:** los módulos funcionales siguen en desarrollo. Las rutas
-> `/clientes/`, `/inventario/` y `/medicina/` están incluidas, pero **pueden
-> responder 404** porque todavía no tienen vistas implementadas. Solo la página
-> de inicio (`/`) y el administrador (`/admin/`) están operativos.
+- Catálogo de especialidades veterinarias y sus valores concretos.
+- Criterio exacto del DSS para contrastar `dias_entrega` con la vida útil.
+- Política de `registrado_por` (`SET_NULL`).
+- Anexar el texto original de la revisión de Leonardo.
 
 ## 9. Tecnologías
 
@@ -221,9 +217,8 @@ Dependencias declaradas: Django 6.1.3, asgiref 3.13.0, sqlparse 0.6.1 y tzdata 2
 python manage.py migrate
 ```
 
-Esto crea `db.sqlite3` y las tablas propias de Django (autenticación, sesiones y
-administrador). Los modelos de negocio todavía no existen, por lo que aún no
-generan tablas propias.
+Esto crea `db.sqlite3` y todas las tablas del proyecto: autenticación, sesiones,
+administrador y las siete tablas de negocio.
 
 ### 6. Crear un superusuario
 
@@ -244,6 +239,13 @@ python manage.py runserver
 | Destino | URL |
 |---|---|
 | Página de inicio | http://127.0.0.1:8000/ |
+| Clientes y mascotas | http://127.0.0.1:8000/clientes/ |
+| Inventario | http://127.0.0.1:8000/inventario/ |
+| Kardex | http://127.0.0.1:8000/inventario/kardex/ |
+| Proveedores alternativos | http://127.0.0.1:8000/inventario/proveedores/ |
+| Consultas médicas | http://127.0.0.1:8000/medicina/ |
+| MIS: indicadores mensuales | http://127.0.0.1:8000/mis/ |
+| DSS: comparación de proveedores | http://127.0.0.1:8000/dss/ |
 | Administrador de Django | http://127.0.0.1:8000/admin/ |
 
 Para detener el servidor: `Ctrl + C`.
@@ -256,10 +258,17 @@ python manage.py test
 
 Las pruebas usan una base de datos temporal y no modifican `db.sqlite3`.
 
-### Datos de prueba
+### Datos de demostración
 
-Todavía **no existen datos de prueba**: los modelos, el TPS y las pantallas de
-captura aún no están implementados. Cuando se completen, esta sección documentará:
+El comando `poblar_vetcore` carga datos idempotentes para la sustentación:
+
+```bash
+python manage.py poblar_vetcore
+```
+
+Incluye dos clientes, dos mascotas, productos con stock suficiente, stock bajo,
+un producto vencido y uno sin stock, proveedores alternativos, y cuatro consultas
+en tres especialidades para alimentar el MIS y el DSS.
 
 - **Caso válido:** registrar una consulta con un producto con stock suficiente,
   verificando la salida de inventario, el descuento de existencias y la
@@ -267,11 +276,17 @@ captura aún no están implementados. Cuando se completen, esta sección documen
 - **Caso de excepción:** intentar un tratamiento con stock insuficiente o con un
   producto vencido (`fecha_caducidad` menor que la fecha local de Ecuador),
   verificando que la operación se rechaza por completo y que el inventario no
-  cambia.
+  cambia. Use `Ibuprofeno veterinario (vencido)` o
+  `Producto sin stock (demo excepción)`.
 - **Caso atómico:** una consulta con un tratamiento válido y otro inválido no
   debe dejar consulta, movimiento ni descuento parcial.
 - **Caso de entrada inicial:** crear un producto con existencia mayor a 0 debe
   generar un movimiento de entrada inicial sin consulta.
+- **MIS:** abrir `/mis/` y cambiar el período; se muestran los dos indicadores con
+  fórmula, pregunta de gestión, valores y porcentajes.
+- **DSS:** abrir `/dss/`, elegir un producto y un período; se compara la demanda
+  base con el escenario +30 %, el costo, el tiempo de entrega, el pedido mínimo
+  y el riesgo. `Meloxicam 2 mg (demo DSS)` tiene dos proveedores para comparar.
 
 ## 11. Cómo trabajamos en GitHub
 
