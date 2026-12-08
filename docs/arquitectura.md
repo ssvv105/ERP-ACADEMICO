@@ -184,7 +184,7 @@ Si `vida_util_dias` o `fecha_caducidad` son nulos, el DSS muestra la restricció
 como no disponible. El criterio exacto para comparar la vida útil con
 `dias_entrega` no está definido en las decisiones aprobadas y queda pendiente de
 ratificación. `ProveedoresAlternativos` declara restricciones de precio no
-negativo, días de entrega no negativos, pedido mínimo mayor o igual a 1 y unicidad
+negativo, días de entrega mayores o iguales a 1, pedido mínimo mayor o igual a 1 y unicidad
 de `(producto, nombre)`.
 
 ### Vencimiento

@@ -104,16 +104,16 @@ mostrar la restricción como **no disponible**; no se inventa un valor.
 | `producto` | `ForeignKey(Producto)` | `on_delete=CASCADE`, `related_name="proveedores"` |
 | `nombre` | `CharField(120)` | obligatorio |
 | `precio_unitario` | `DecimalField(10, 2)` | `>= 0` |
-| `dias_entrega` | `PositiveSmallIntegerField` | `>= 0` |
+| `dias_entrega` | `PositiveSmallIntegerField` | `>= 1` |
 | `pedido_minimo` | `PositiveIntegerField` | `>= 1` |
 | `activo` | `BooleanField` | por defecto `True` |
 
 Restricciones de integridad:
 
-- `UniqueConstraint(fields=["producto", "nombre"], name="proveedor_unico_por_producto")`.
-- `CheckConstraint(condition=Q(precio_unitario__gte=0), name="precio_unitario_no_negativo")`.
-- `CheckConstraint(condition=Q(dias_entrega__gte=0), name="dias_entrega_no_negativos")`.
-- `CheckConstraint(condition=Q(pedido_minimo__gte=1), name="pedido_minimo_positivo")`.
+- `UniqueConstraint(fields=["producto", "nombre"], name="uq_prov_alt_producto_nombre")`.
+- `CheckConstraint(condition=Q(precio_unitario__gte=0), name="prov_alt_precio_no_negativo")`.
+- `CheckConstraint(condition=Q(dias_entrega__gte=1), name="prov_alt_dias_entrega_positivos")`.
+- `CheckConstraint(condition=Q(pedido_minimo__gte=1), name="prov_alt_pedido_minimo_positivo")`.
 
 `CASCADE` es la **única** política de borrado en cascada del modelo: las
 alternativas de reposición no tienen sentido sin el producto al que pertenecen.
@@ -227,7 +227,7 @@ permite eliminar consultas, tratamientos ni movimientos desde la aplicación.
 | `Producto` | `existencia >= 0`; `stock_minimo >= 0`; `costo >= 0`; `vida_util_dias >= 0` si está definido | Existencias y costos no negativos |
 | `Movimiento` | `cantidad > 0`; coherencia `tipo` ↔ `consulta` | Kardex válido y trazable |
 | `TratamientosConsulta` | `cantidad > 0`; `UniqueConstraint(consulta, producto)` | Un producto una sola vez por consulta |
-| `ProveedoresAlternativos` | `precio_unitario >= 0`; `dias_entrega >= 0`; `pedido_minimo >= 1`; `UniqueConstraint(producto, nombre)` | Datos útiles para el DSS |
+| `ProveedoresAlternativos` | `precio_unitario >= 0`; `dias_entrega >= 1`; `pedido_minimo >= 1`; `UniqueConstraint(producto, nombre)` | Datos útiles para el DSS |
 
 ## Trazabilidad TPS sin movimientos duplicados
 
