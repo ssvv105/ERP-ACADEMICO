@@ -88,7 +88,10 @@
                 <span class="text-body-secondary">Sin fecha</span>
               {% endif %}
             </td>
-            <td class="text-center">{{ producto.num_proveedores }}</td>
+            <td class="text-center">
+              <a href="{% url 'inventario:proveedor_list' %}?producto={{ producto.pk }}"
+                 title="Ver proveedores de este producto">{{ producto.num_proveedores }}</a>
+            </td>
             <td>
               {% if producto.activo %}
                 <span class="badge text-bg-success">Sí</span>
@@ -97,12 +100,12 @@
               {% endif %}
             </td>
             <td class="text-end text-nowrap">
-              <a class="btn btn-sm btn-outline-primary"
-                 href="{% url 'inventario:entrada_create' %}?producto={{ producto.pk }}">Entrada</a>
+              {% if producto.activo %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{% url 'inventario:entrada_create' %}?producto={{ producto.pk }}">Entrada</a>
+              {% endif %}
               <a class="btn btn-sm btn-outline-secondary"
                  href="{% url 'inventario:producto_update' producto.pk %}">Editar</a>
-              <a class="btn btn-sm btn-outline-secondary"
-                 href="{% url 'inventario:proveedor_list' %}?producto={{ producto.pk }}">Proveedores</a>
             </td>
           </tr>
         {% empty %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 
 {% block title %}MIS &middot; VetCore ERP{% endblock %}
 
@@ -67,11 +68,11 @@
                       <div class="small text-body-secondary">{{ fila.codigo }}</div>
                     </td>
                     <td class="text-end">{{ fila.unidades }}</td>
-                    <td class="text-end">{{ fila.porcentaje }} %</td>
+                    <td class="text-end text-nowrap">{{ fila.porcentaje }} %</td>
                     <td>
                       <div class="progress" role="progressbar"
-                           aria-valuenow="{{ fila.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar" style="width: {{ fila.porcentaje }}%"></div>
+                           aria-valuenow="{{ fila.porcentaje|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ fila.porcentaje|unlocalize }}%"></div>
                       </div>
                     </td>
                   </tr>
@@ -117,11 +118,11 @@
                   <tr>
                     <td>{{ fila.especialidad }}</td>
                     <td class="text-end">{{ fila.consultas }}</td>
-                    <td class="text-end">{{ fila.porcentaje }} %</td>
+                    <td class="text-end text-nowrap">{{ fila.porcentaje }} %</td>
                     <td>
                       <div class="progress" role="progressbar"
-                           aria-valuenow="{{ fila.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar" style="width: {{ fila.porcentaje }}%"></div>
+                           aria-valuenow="{{ fila.porcentaje|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ fila.porcentaje|unlocalize }}%"></div>
                       </div>
                     </td>
                   </tr>
