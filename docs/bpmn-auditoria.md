@@ -1,3 +1,4 @@
+<img width="2530" height="750" alt="diagram" src="https://github.com/user-attachments/assets/cdca0097-ed2e-4637-b0dc-58e1a6bee2d9" />
 Resumen del BPMN de VetCore ERP
 
 El archivo vetcore-bpmn.bpmn modela un solo proceso, registro de consulta con tratamiento → efecto en inventario → MIS → DSS, en una piscina con tres carriles.
