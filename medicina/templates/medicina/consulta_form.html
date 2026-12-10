@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Nueva consulta &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'medicina:consulta_list' %}">Consultas</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Nueva consulta</li>
+  </ol>
+</nav>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Registrar consulta con tratamientos</h1>
+        <p class="text-body-secondary small">
+          La consulta, sus tratamientos, los movimientos de salida y el descuento
+          de stock se guardan en una sola transacción. Si falta stock o un
+          producto está vencido, no se guarda nada.
+        </p>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+        {% if formset.non_form_errors %}
+          <div class="alert alert-danger">
+            {% for error in formset.non_form_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+
+          {% for field in form %}
+            {% include "partials/campo.html" with field=field %}
+          {% endfor %}
+
+          <hr>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h5 mb-0">Tratamientos</h2>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="agregar-tratamiento">
+              + Agregar tratamiento
+            </button>
+          </div>
+
+          {{ formset.management_form }}
+
+          <div class="table-responsive">
+            <table class="table align-middle" id="tabla-tratamientos">
+              <thead>
+                <tr>
+                  <th style="min-width: 18rem;">Producto</th>
+                  <th style="min-width: 8rem;">Cantidad</th>
+                  <th class="text-end">Quitar</th>
+                </tr>
+              </thead>
+              <tbody id="filas-tratamientos">
+                {% for item in formset %}
+                  <tr class="fila-tratamiento">
+                    <td>
+                      {{ item.producto }}
+                      {% for error in item.producto.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                      {% endfor %}
+                    </td>
+                    <td>
+                      {{ item.cantidad }}
+                      {% for error in item.cantidad.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                      {% endfor %}
+                    </td>
+                    <td class="text-end">
+                      <div class="d-none">{{ item.DELETE }}</div>
+                      <button type="button" class="btn btn-sm btn-outline-danger quitar-fila">Quitar</button>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <template id="plantilla-fila">
+            <tr class="fila-tratamiento">
+              <td>{{ formset.empty_form.producto }}</td>
+              <td>{{ formset.empty_form.cantidad }}</td>
+              <td class="text-end">
+                <div class="d-none">{{ formset.empty_form.DELETE }}</div>
+                <button type="button" class="btn btn-sm btn-outline-danger quitar-fila">Quitar</button>
+              </td>
+            </tr>
+          </template>
+
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Registrar consulta</button>
+            <a class="btn btn-outline-secondary" href="{% url 'medicina:consulta_list' %}">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">Productos disponibles</div>
+      <div class="card-body">
+        {% if productos %}
+          <ul class="list-unstyled mb-0 small">
+            {% for producto in productos %}
+              <li class="border-bottom py-2">
+                <div class="d-flex justify-content-between gap-2">
+                  <span>{{ producto.codigo }} &middot; {{ producto.nombre }}</span>
+                  <span class="fw-semibold text-nowrap">{{ producto.existencia }}</span>
+                </div>
+                <div class="text-body-secondary">
+                  {{ producto.get_tipo_display }}
+                  {% if producto.esta_vencido %}
+                    &middot; <span class="text-danger">Vencido</span>
+                  {% elif producto.fecha_caducidad %}
+                    &middot; caduca {{ producto.fecha_caducidad|date:"d/m/Y" }}
+                  {% endif %}
+                  {% if producto.existencia <= producto.stock_minimo %}
+                    &middot; <span class="text-warning-emphasis">Stock bajo</span>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-body-secondary small mb-0">
+            No hay productos activos. Registre productos en el inventario.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<datalist id="lista-especialidades">
+  {% for especialidad in especialidades %}
+    <option value="{{ especialidad }}"></option>
+  {% endfor %}
+</datalist>
+
+<script>
+  (function () {
+    const totalForms = document.getElementById("id_tratamientos-TOTAL_FORMS");
+    const filas = document.getElementById("filas-tratamientos");
+    const plantilla = document.getElementById("plantilla-fila");
+    const agregar = document.getElementById("agregar-tratamiento");
+
+    if (!totalForms || !filas || !plantilla || !agregar) {
+      return;
+    }
+
+    agregar.addEventListener("click", function () {
+      const indice = parseInt(totalForms.value, 10) || 0;
+      const html = plantilla.innerHTML.replace(/__prefix__/g, indice);
+      filas.insertAdjacentHTML("beforeend", html);
+      totalForms.value = indice + 1;
+    });
+
+    filas.addEventListener("click", function (evento) {
+      const boton = evento.target.closest(".quitar-fila");
+      if (!boton) {
+        return;
+      }
+      const fila = boton.closest("tr");
+      const borrar = fila.querySelector('input[type="checkbox"][name$="-DELETE"]');
+      if (borrar) {
+        borrar.checked = true;
+      }
+      fila.remove();
+    });
+  })();
+</script>
+{% endblock %}

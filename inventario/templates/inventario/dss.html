@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}DSS de reposición &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">DSS: comparación de proveedores</h1>
+    <p class="text-body-secondary mb-0">
+      Decisión: cómo reponer un producto para el próximo mes.
+      Supuesto variable: demanda <strong>+30 %</strong>.
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'inventario:proveedor_list' %}">Proveedores</a>
+</div>
+
+<form class="row g-2 mb-4" method="get">
+  <div class="col-md-5">
+    <select name="producto" class="form-select" aria-label="Producto">
+      {% for producto in productos %}
+        <option value="{{ producto.pk }}" {% if producto.pk == producto_seleccionado.pk %}selected{% endif %}>
+          {{ producto.codigo }} &middot; {{ producto.nombre }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <select name="periodo" class="form-select" aria-label="Período">
+      {% for periodo in periodos %}
+        <option value="{{ periodo.mes }}-{{ periodo.anio }}"
+          {% if resultado and periodo.mes == resultado.mes and periodo.anio == resultado.anio %}selected{% endif %}>
+          {{ periodo.etiqueta }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-primary" type="submit">Comparar</button>
+  </div>
+</form>
+
+{% if resultado %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+      <div class="card shadow-sm h-100 text-center">
+        <div class="card-body">
+          <div class="text-body-secondary small">Existencia</div>
+          <div class="h4 mb-0">{{ resultado.existencia }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="card shadow-sm h-100 text-center">
+        <div class="card-body">
+          <div class="text-body-secondary small">Stock mínimo</div>
+          <div class="h4 mb-0">{{ resultado.stock_minimo }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="card shadow-sm h-100 text-center">
+        <div class="card-body">
+          <div class="text-body-secondary small">Demanda base</div>
+          <div class="h4 mb-0">{{ resultado.demanda_base }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="card shadow-sm h-100 text-center border-primary">
+        <div class="card-body">
+          <div class="text-body-secondary small">Demanda +30 %</div>
+          <div class="h4 mb-0 text-primary">{{ resultado.demanda_30 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="card shadow-sm h-100 text-center">
+        <div class="card-body">
+          <div class="text-body-secondary small">Faltante a cubrir</div>
+          <div class="h4 mb-0">{{ resultado.faltante }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert alert-light border small">
+    <strong>Origen de la demanda:</strong> {{ resultado.origen_demanda }}
+    Período analizado: {{ resultado.mes }}/{{ resultado.anio }}.
+    Factor aplicado: {{ resultado.factor_demanda }}.
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-transparent fw-semibold">
+      Alternativas de reposición
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Proveedor</th>
+            <th class="text-end">Precio unit.</th>
+            <th class="text-end">Días entrega</th>
+            <th class="text-end">Pedido mínimo</th>
+            <th class="text-end">Unidades base</th>
+            <th class="text-end">Costo base</th>
+            <th class="text-end">Unidades +30 %</th>
+            <th class="text-end">Costo +30 %</th>
+            <th>Riesgo</th>
+            <th>Vida útil</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in resultado.filas %}
+            <tr class="{% if resultado.recomendado and fila.proveedor.pk == resultado.recomendado.proveedor.pk %}table-success{% endif %}">
+              <td class="fw-semibold">{{ fila.nombre }}</td>
+              <td class="text-end">${{ fila.precio_unitario }}</td>
+              <td class="text-end">{{ fila.dias_entrega }}</td>
+              <td class="text-end">
+                {{ fila.pedido_minimo }}
+                {% if fila.excedente_pedido_minimo > 0 %}
+                  <div class="small text-body-secondary">
+                    +{{ fila.excedente_pedido_minimo }} por mínimo
+                  </div>
+                {% endif %}
+              </td>
+              <td class="text-end">{{ fila.unidades_base }}</td>
+              <td class="text-end">${{ fila.costo_base }}</td>
+              <td class="text-end">{{ fila.unidades_30 }}</td>
+              <td class="text-end fw-semibold">${{ fila.costo_30 }}</td>
+              <td>
+                {% if fila.riesgo == "Bajo" %}
+                  <span class="badge text-bg-success">Bajo</span>
+                {% elif fila.riesgo == "Medio" %}
+                  <span class="badge text-bg-warning">Medio</span>
+                {% elif fila.riesgo == "Alto" %}
+                  <span class="badge text-bg-danger">Alto</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">No calculable</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if fila.restriccion_vida_util == "Cumple" %}
+                  <span class="badge text-bg-success">Cumple</span>
+                {% elif fila.restriccion_vida_util == "No cumple" %}
+                  <span class="badge text-bg-danger">No cumple</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Restricción no disponible</span>
+                {% endif %}
+                <div class="small text-body-secondary">{{ fila.detalle_vida_util }}</div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="10" class="text-center text-body-secondary py-4">
+                Este producto no tiene proveedores alternativos activos.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if resultado.recomendado %}
+    <div class="card shadow-sm border-primary mb-3">
+      <div class="card-header bg-primary-subtle fw-semibold">Recomendación</div>
+      <div class="card-body">
+        <p class="mb-2">
+          Proveedor recomendado:
+          <strong>{{ resultado.recomendado.nombre }}</strong>
+        </p>
+        <p class="mb-0">{{ resultado.justificacion }}</p>
+      </div>
+    </div>
+  {% else %}
+    <div class="alert alert-warning">
+      No hay proveedores alternativos activos para comparar. Registre al menos
+      uno en <a href="{% url 'inventario:proveedor_list' %}">Proveedores</a>.
+    </div>
+  {% endif %}
+
+  <div class="alert alert-light border small mb-0" role="note">
+    <strong>Supuestos del DSS:</strong> la demanda base es el consumo real del
+    período (salidas con consulta). Si no hay consumo, se usa el stock mínimo
+    como referencia. Sobre esa base se aplica el +30 %. La restricción de vida
+    útil se evalúa con un criterio provisional —la vida útil y los días hasta
+    la caducidad deben cubrir el tiempo de entrega— y se muestra como
+    “Restricción no disponible” cuando faltan datos, sin inventar valores.
+  </div>
+{% else %}
+  <div class="alert alert-warning">
+    No hay productos con proveedores alternativos activos. Registre proveedores
+    en <a href="{% url 'inventario:proveedor_list' %}">Proveedores</a>.
+  </div>
+{% endif %}
+{% endblock %}

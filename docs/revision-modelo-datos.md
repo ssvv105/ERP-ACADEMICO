@@ -67,7 +67,7 @@ no se anulan al borrar: se protegen para no perder la trazabilidad.
 | `Producto` | `existencia >= 0`; `stock_minimo >= 0`; `costo >= 0`; `vida_util_dias >= 0` si está definido | Existencias y costos no negativos |
 | `Movimiento` | `cantidad > 0`; coherencia `tipo` ↔ `consulta` | Kardex válido y trazable |
 | `TratamientosConsulta` | `cantidad > 0`; `UniqueConstraint(consulta, producto)` | Un producto una sola vez por consulta |
-| `ProveedoresAlternativos` | `precio_unitario >= 0`; `dias_entrega >= 0`; `pedido_minimo >= 1`; `UniqueConstraint(producto, nombre)` | Datos útiles para el DSS |
+| `ProveedoresAlternativos` | `precio_unitario >= 0`; `dias_entrega >= 1`; `pedido_minimo >= 1`; `UniqueConstraint(producto, nombre)` | Datos útiles para el DSS |
 
 Las cantidades decimales (`DecimalField(..., 2)`) aplican a `existencia`,
 `stock_minimo`, `Movimiento.cantidad` y `TratamientosConsulta.cantidad`; se usan
@@ -129,8 +129,10 @@ siguientes puntos **no** están aprobados y se separan por tipo.
 
 - **Texto original de la revisión de Leonardo:** no estaba en el repositorio al
   actualizar este documento. Debe anexarse cuando esté disponible.
-- **Implementación:** los siete modelos, las migraciones, las vistas y las pruebas
-  están pendientes; este documento fija el modelo objetivo aprobado.
+- **Implementación:** los siete modelos, las migraciones, el admin, el comando de
+  datos y las pruebas unitarias ya están implementados en la rama
+  `feat/modelos-tps-base`. Quedan pendientes las vistas, los formularios, las
+  plantillas, el MIS y el DSS.
 
 ## Revisión original
 
@@ -145,3 +147,4 @@ siguientes puntos **no** están aprobados y se separan por tipo.
 | 2 dic 2026 | Registro de las 12 decisiones aprobadas por el equipo, la matriz de relaciones y las restricciones de integridad | Equipo (revisión de Leonardo Cruz) |
 | 2 dic 2026 | Nota de trazabilidad: el texto original de la revisión no estaba en el repositorio | Santiago Vásconez |
 | 2 dic 2026 | Auditoría de coherencia: se separaron decisiones aprobadas de pendientes, se retiró `registrado_por` de la matriz aprobada y se aclaró que el criterio exacto del DSS no está definido | Santiago Vásconez |
+| 7 dic 2026 | Implementación de los 7 modelos, migraciones, admin, comando `poblar_vetcore` y pruebas unitarias en `feat/modelos-tps-base`; se ajustó `dias_entrega` a `>= 1` en los documentos para que coincida con el modelo implementado | Santiago Vásconez |

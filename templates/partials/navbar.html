@@ -1,3 +1,4 @@
+{% with app=request.resolver_match.app_name url_name=request.resolver_match.url_name %}
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
   <div class="container">
     <a class="navbar-brand fw-semibold" href="{% url 'inicio' %}">VetCore ERP</a>
@@ -9,27 +10,28 @@
     <div class="collapse navbar-collapse" id="navbarPrincipal">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
         <li class="nav-item">
-          <a class="nav-link active" aria-current="page" href="{% url 'inicio' %}">Inicio</a>
+          <a class="nav-link {% if url_name == 'inicio' %}active{% endif %}" href="{% url 'inicio' %}">Inicio</a>
         </li>
         <li class="nav-item">
-          <span class="nav-link disabled" aria-disabled="true" tabindex="-1">
-            Clientes y mascotas
-            <span class="badge text-bg-secondary ms-1">próximamente</span>
-          </span>
+          <a class="nav-link {% if app == 'clientes' %}active{% endif %}"
+             href="{% url 'clientes:cliente_list' %}">Clientes y mascotas</a>
         </li>
         <li class="nav-item">
-          <span class="nav-link disabled" aria-disabled="true" tabindex="-1">
-            Inventario
-            <span class="badge text-bg-secondary ms-1">próximamente</span>
-          </span>
+          <a class="nav-link {% if app == 'inventario' %}active{% endif %}"
+             href="{% url 'inventario:producto_list' %}">Inventario</a>
         </li>
         <li class="nav-item">
-          <span class="nav-link disabled" aria-disabled="true" tabindex="-1">
-            Medicina
-            <span class="badge text-bg-secondary ms-1">próximamente</span>
-          </span>
+          <a class="nav-link {% if app == 'medicina' %}active{% endif %}"
+             href="{% url 'medicina:consulta_list' %}">Medicina</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if url_name == 'mis' %}active{% endif %}" href="{% url 'mis' %}">MIS</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if url_name == 'dss' %}active{% endif %}" href="{% url 'dss' %}">DSS</a>
         </li>
       </ul>
     </div>
   </div>
 </nav>
+{% endwith %}

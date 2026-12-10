@@ -1,80 +1,232 @@
 # VetCore ERP
+
 ### Sistema de gestión para clínicas veterinarias
 
 > Proyecto final de **Fundamentos de Sistemas de Información** — PUCE
 > Docente: Mgtr. Sebastián Felipe Tamayo Proaño
-> **Sustentación:** miércoles 9 de diciembre de 2026 · **Entrega final:** viernes 11 de diciembre de 2026, 09h00
+> **Entrega final:** viernes 11 de diciembre de 2026, 09h00
 
 ---
 
-## 1. Sobre el proyecto
-**VetCore ERP** es un ERP para clínicas veterinarias desarrollado en **Django** con persistencia en **SQLite** mediante el ORM de Django. Integra la atención médica con el inventario: cuando un veterinario aplica un medicamento o una vacuna en una consulta, el stock se descuenta en el inventario y el movimiento queda enlazado a la consulta que lo originó.
+## Ficha rápida
 
-**VetCore ERP** es un ERP para clínicas veterinarias desarrollado en **Django** con persistencia en **MongoDB**. Integra la atención médica con el inventario: cuando un veterinario aplica un medicamento o una vacuna en una consulta, el stock se descuenta en el inventario y el movimiento queda enlazado a la consulta que lo originó.
+| Elemento | Estado |
+|---|---|
+| Rama con la capa funcional | `feat/modelos-tps-base` (HEAD `f60d20a`) |
+| Persistencia | SQLite mediante el ORM de Django (`django.db.backends.sqlite3`) |
+| Framework | Django 6.1.3 |
+| Interfaz | Bootstrap 5.3 por CDN y plantillas Django |
+| Módulos funcionales | Clientes y mascotas (básico), Medicina (completo), Inventario (completo), MIS y DSS |
+| Pruebas | 57 pruebas automatizadas, todas en verde |
+| Integración | La rama funcional **no está fusionada** en `dev` ni en `main`; no tiene PR abierto |
 
+> **Alcance de este README:** describe lo que existe y se puede ejecutar en el repositorio. Cuando un dato, una aprobación o una evidencia no están disponibles, se indica expresamente en lugar de darlo por cierto.
 
-**Problema que resuelve:** en una clínica, la atención médica y el control de medicamentos suelen manejarse por separado. Eso produce stock que no coincide con lo que realmente se usó, medicamentos que se agotan sin aviso y compras decididas sin datos.
+---
 
-## 2. Alcance de la entrega
+## 1. Descripción, alcance, stack y módulos
 
-| Módulo | Nivel | Operaciones |
+### 1.1 Problema y propósito
+
+En una clínica veterinaria la atención médica y el control de medicamentos suelen llevarse por separado. Esa separación produce existencias que no coinciden con lo realmente aplicado, medicamentos que se agotan sin aviso, compras decididas sin datos y un historial clínico difícil de reconstruir.
+
+**VetCore ERP** centraliza en una sola base de datos:
+
+- los propietarios y sus mascotas;
+- las consultas médicas y los tratamientos aplicados;
+- los productos, las existencias y el kardex de entradas y salidas;
+- los proveedores alternativos para reponer inventario;
+- dos indicadores mensuales de gestión (MIS);
+- una comparación de proveedores para apoyar la reposición (DSS).
+
+El núcleo del sistema es la **consulta con tratamiento**. Cuando el veterinario registra un producto aplicado, el sistema descuenta el stock y crea un movimiento de salida enlazado a la consulta. Así, el kardex y la historia clínica quedan conectados y el inventario deja de ser un registro paralelo.
+
+### 1.2 Usuarios y justificación del ERP
+
+| Usuario | Uso principal |
+|---|---|
+| Veterinario | Registra consultas, diagnósticos y tratamientos; consulta el historial de una mascota. |
+| Encargado de inventario | Registra productos y entradas, revisa existencias y kardex, y compara proveedores en el DSS. |
+| Gerencia / coordinación | Revisa los dos indicadores MIS del período y usa el DSS para decidir la reposición. |
+| Administrador | Gestiona usuarios y catálogos desde el admin de Django; el flujo clínico y el kardex son de solo lectura. |
+
+La justificación del ERP es la integración: una sola fuente de datos evita duplicar clientes, mascotas, productos y movimientos; la transacción atómica evita descuentos parciales; y las relaciones `PROTECT` conservan el historial aunque cambien los catálogos.
+
+### 1.3 Alcance de la entrega
+
+| Módulo | Nivel | Operaciones incluidas |
 |---|---|---|
-| **Gestión médica** | Completo | Registrar consultas con sus tratamientos (medicamento o vacuna + cantidad) y consultar el historial de una mascota. |
-| **Inventario** | Completo | Registrar productos, registrar entradas de stock, consultar existencias y kardex (movimientos). |
-| **Clientes y mascotas** | Básico | Registrar y consultar propietarios y sus mascotas (datos base para las consultas). |
+| **Clientes y mascotas** | Básico | Registrar, listar, consultar, editar y eliminar clientes y mascotas. La eliminación queda protegida cuando existen consultas o mascotas relacionadas. |
+| **Medicina** | Completo | Registrar consultas con uno o varios tratamientos (producto y cantidad), consultar el listado y el detalle con sus movimientos de inventario. |
+| **Inventario** | Completo | Registrar productos, registrar entradas de stock, consultar existencias, kardex y proveedores alternativos. La existencia inicial genera un movimiento de entrada. |
+| **MIS** | Completo | Dos indicadores mensuales: consumo de productos y consultas por especialidad. |
+| **DSS** | Completo | Comparación de proveedores alternativos por costo total, tiempo de entrega, pedido mínimo y vida útil disponible. |
+| **Administración** | Apoyo | Admin de Django con consultas, tratamientos y movimientos en solo lectura. |
 
-Fuera de esta entrega (ampliaciones futuras): agenda y citas, compras, finanzas y gestión administrativa propia. Los usuarios se manejan con el sistema de autenticación que ya incluye Django.
+**Fuera de alcance:** agenda y citas, módulo independiente de compras, finanzas y contabilidad, gestión de empleados y un catálogo formal de especialidades veterinarias. El presupuesto de compra **no está modelado**; el DSS muestra costos, pero no valida un presupuesto disponible.
 
-## 3. Flujo integrado (TPS)
+### 1.4 Stack técnico
 
-**Responsables:** Veterinario, Encargado de inventario y el Sistema.
+| Herramienta | Versión / uso |
+|---|---|
+| Python | 3.12 o superior; verificado en este entorno con 3.15.2 |
+| Django | 6.1.3 |
+| Base de datos | SQLite, incluida con Python |
+| ORM | Modelos y migraciones de Django |
+| Interfaz | Bootstrap 5.3 por CDN, plantillas Django y CSS propio |
+| Pruebas | `django.test`; 57 pruebas |
+
+### 1.5 Persistencia SQLite: declaración transparente
+
+La persistencia real y ejecutable es **SQLite mediante el ORM de Django**:
+
+```python
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
+}
+```
+
+- `db.sqlite3` es un archivo local, incluido en `.gitignore`; no se versiona.
+- El esquema se reconstruye con `migrate` a partir de las migraciones del repositorio.
+- Las cantidades se manejan con `Decimal`, no con `float`.
+- No hay dependencias de MongoDB en `requirements.txt`: solo Django, asgiref, sqlparse y tzdata.
+
+La rúbrica pide **persistencia en SQLite desde Django**. Este proyecto cumple ese punto con la configuración anterior, las migraciones y el uso efectivo del ORM. La propuesta inicial de cinco colecciones en MongoDB (PR #2) fue reemplazada por el modelo relacional; **no se presenta MongoDB como implementado**.
+
+### 1.6 Arquitectura de aplicaciones
+
+| Componente | Responsabilidad |
+|---|---|
+| `vetcore` | Configuración del proyecto, rutas raíz, zona horaria y base de datos. |
+| `core` | Página de inicio, servicios MIS, plantillas base, mixin de códigos y comando de datos demo. |
+| `clientes` | `Cliente` y `Mascota`, con sus formularios, vistas y plantillas. |
+| `inventario` | `Producto`, `Movimiento` y `ProveedoresAlternativos`; TPS de entradas, kardex y DSS. |
+| `medicina` | `Consulta` y `TratamientosConsulta`; TPS atómico de consulta con tratamientos. |
+| `templates/` y `static/` | Layout Bootstrap, parciales, estilos y pantallas compartidas. |
+| `docs/` | Modelo de datos, revisión de decisiones y arquitectura. |
+
+```text
+ERP_Academico_SI/
+├── manage.py
+├── requirements.txt
+├── vetcore/                 # settings, urls, wsgi/asgi
+├── core/                    # inicio, MIS, plantillas base, comando demo
+├── clientes/                # clientes y mascotas
+├── inventario/              # productos, movimientos, proveedores, DSS
+├── medicina/                # consultas, tratamientos, TPS atómico
+├── templates/               # base.html, home.html, partials, pantallas
+├── static/                  # CSS del tema
+└── docs/                    # modelo-datos, revisión, arquitectura
+```
+
+---
+
+## 2. Cadena TPS → MIS → DSS
+
+La cadena completa es:
+
+```text
+Consulta + tratamiento
+        ↓
+TPS atómico: validar → guardar → descontar stock → crear salida
+        ↓
+Kardex y detalle de la consulta (trazabilidad en ambos sentidos)
+        ↓
+MIS: consumo de productos y consultas por especialidad
+        ↓
+DSS: comparación de proveedores para reponer
+        ↓
+Entrada de inventario (nuevo movimiento sin consulta)
+```
+
+### 2.1 TPS: consulta con tratamiento y efecto en inventario
+
+**Responsables:** Veterinario, Sistema y Encargado de inventario.
 
 **Caso válido**
-1. El veterinario selecciona una mascota y registra una consulta.
 
-2. Agrega uno o más tratamientos: un producto del inventario (medicamento o vacuna) y su cantidad decimal.
-3. El sistema valida, dentro de una sola transacción:
-   - la cantidad es mayor a 0;
-   - el producto está activo;
-   - el producto no está vencido: `fecha_caducidad` no es menor que la fecha local de Ecuador (`America/Guayaquil`), o no tiene fecha;
-   - hay existencia suficiente.
+1. El veterinario selecciona una mascota activa y registra una consulta con especialidad y diagnóstico.
+2. Agrega uno o más tratamientos; cada uno indica un producto activo y una cantidad decimal mayor que cero.
+3. El servicio `registrar_consulta_con_tratamientos` valida, dentro de una sola transacción:
+   - que la mascota exista y esté activa;
+   - que la especialidad y el diagnóstico no estén vacíos;
+   - que la cantidad sea mayor que cero;
+   - que el producto exista, esté activo y no esté vencido;
+   - que no se repita el mismo producto en la consulta;
+   - que haya existencia suficiente.
 4. Si todo es válido, en la misma transacción:
-   - guarda la consulta y sus tratamientos;
-   - crea un **movimiento de salida** por cada tratamiento, enlazado a la consulta;
-   - enlaza cada tratamiento con su movimiento (`OneToOneField`);
+   - crea la `Consulta` y sus `TratamientosConsulta`;
+   - crea un `Movimiento` de tipo `salida` por cada tratamiento, enlazado a la consulta;
+   - enlaza cada tratamiento con su movimiento mediante `OneToOneField`;
    - descuenta la existencia con una actualización condicional (`existencia >= cantidad`).
-5. Muestra un mensaje de confirmación.
+5. La pantalla muestra la confirmación con el código `CON-...` y redirige al detalle de la consulta.
 
-**Excepción:** si el stock es insuficiente, el producto está vencido o inactivo, o la cantidad no es válida, la operación se rechaza, se muestra el motivo y **no se guarda ni se descuenta nada** (rollback completo).
+**Excepción**
 
-**Entrada inicial:** al crear un producto con existencia mayor a 0, el sistema registra un movimiento de entrada por esa cantidad inicial, sin consulta, para que el kardex coincida con la existencia.
+Si falla una validación o la actualización condicional no afecta exactamente una fila, la operación se rechaza y **se revierte por completo**: no queda consulta, no queda tratamiento, no queda movimiento y no se descuenta stock. La pantalla muestra el motivo del rechazo.
 
-**Efecto verificable entre módulos:** en Inventario baja la existencia y el kardex muestra el movimiento de salida enlazado a la consulta.
+**Reglas adicionales**
 
-## 4. Información gerencial (MIS)
+- **Vencimiento:** un producto está vencido cuando `fecha_caducidad` es anterior a `timezone.localdate()` con zona `America/Guayaquil`. La fecha igual a hoy no se considera vencida; un producto sin fecha no se marca vencido por esta regla.
+- **Producto repetido:** `UniqueConstraint(consulta, producto)` impide dos líneas del mismo producto en una consulta. Si se necesita más cantidad, se registra una sola línea con la cantidad total.
+- **Entrada inicial:** al crear un producto con existencia mayor que cero, `Producto.save()` registra un movimiento de entrada por esa cantidad, sin consulta, en la misma transacción.
+- **Correcciones:** el kardex no se edita ni se elimina desde la aplicación. Existe un servicio de movimiento inverso para revertir una salida; no se expone como pantalla principal.
+- **Admin:** consultas, tratamientos y movimientos están en solo lectura; la existencia de un producto tampoco se edita después de crearlo.
 
-La entrega define **exactamente dos indicadores**, cada uno con fórmula, período y pregunta de gestión:
+### 2.2 MIS: exactamente dos indicadores mensuales
+
+El sistema calcula **solo dos indicadores**, definidos en `core/services.py` y visibles en `/mis/`:
 
 | Indicador | Fórmula | Período | Pregunta de gestión |
 |---|---|---|---|
-| **Consumo de productos** | Unidades consumidas del producto en salidas vinculadas a consultas ÷ total de unidades consumidas en el período en esas mismas salidas | Mensual | ¿Qué productos rotan más y cuánto reponer? |
-| **Consultas por especialidad** | Consultas de la especialidad ÷ total de consultas del período | Mensual | ¿Qué especialidades tienen más demanda? |
+| **Consumo de productos** | Unidades consumidas del producto en salidas con consulta ÷ total de unidades consumidas en esas mismas salidas del período | Mensual | ¿Qué productos concentran el consumo del inventario clínico y en qué proporción dentro del período? |
+| **Consultas por especialidad** | Consultas de la especialidad ÷ total de consultas del período | Mensual | ¿Qué especialidades concentran la demanda de consultas y en qué proporción dentro del período? |
 
-**Regla del indicador de consumo:** solo se contabilizan movimientos de tipo `salida` con `consulta` asignada. No se incluyen entradas, ajustes ni salidas sin consulta. El catálogo de especialidades veterinarias está pendiente de definir; el indicador de consultas por especialidad se calcula sobre el valor registrado en `Consulta.especialidad`, sin inventar valores.
+**Reglas del cálculo:**
 
-## 5. Apoyo a decisiones (DSS)
+- El consumo contabiliza **solo** `Movimiento` de tipo `salida` con `consulta` no nula. No incluye entradas, ajustes ni salidas sin consulta.
+- Ambos indicadores se filtran por mes y año y usan agregaciones del ORM (`Sum`, `Count`).
+- El período por defecto es el mes de la última consulta registrada, o el mes actual si no hay consultas; el usuario puede cambiarlo en la pantalla.
+- `Consulta.especialidad` es texto obligatorio. El catálogo de especialidades **no está aprobado**; el indicador se calcula sobre el valor registrado, sin inventar categorías.
+- **No existe un tercer indicador de cobertura de stock** en esta entrega. La cobertura se usa internamente en el DSS para estimar riesgo, pero no es un indicador MIS formal.
 
-- **Decisión:** cómo reponer un medicamento para el próximo mes.
-- **Alternativas:** proveedores alternativos registrados por producto (`ProveedoresAlternativos`), comparados por precio unitario, días de entrega y pedido mínimo.
-- **Datos del ERP:** consumo registrado por las consultas, existencia actual, stock mínimo, `vida_util_dias` (opcional), fecha de caducidad y proveedores alternativos.
-- **Restricciones:** presupuesto disponible, vida útil del producto y pedido mínimo.
-- **Comparación:** costo total, tiempo de entrega y riesgo de quedarse sin stock mientras llega el pedido. El criterio exacto para contrastar `dias_entrega` con la vida útil queda pendiente de ratificación.
-- **Supuesto que se varía:** la demanda sube un 30 % → se muestra cómo cambia la recomendación.
-- **Dato no definido:** si `vida_util_dias` o `fecha_caducidad` son nulos, el DSS muestra la restricción como no disponible; no se inventa un valor.
+### 2.3 DSS: decisión de reposición con proveedores alternativos
 
-## 6. Modelo de datos (resumen)
+**Decisión:** cómo y con qué proveedor reponer un producto para el próximo período.
 
-Siete modelos relacionales sobre SQLite, distribuidos en tres aplicaciones:
+**Alternativas:** proveedores alternativos activos registrados para el producto (`ProveedoresAlternativos`). Cada alternativa tiene nombre, precio unitario, días de entrega, pedido mínimo y estado.
+
+**Datos del ERP que alimentan el DSS:**
+
+- consumo real del período (salidas vinculadas a consultas);
+- existencia actual y stock mínimo;
+- `vida_util_dias` y `fecha_caducidad` del producto, cuando existen;
+- proveedores alternativos activos.
+
+**Comparación que realiza el sistema:**
+
+- calcula la demanda base del período; si no hay consumo, usa `stock_minimo` como referencia y lo informa en pantalla;
+- aplica el supuesto variable de **demanda +30 %** (`factor_demanda = 1.30`);
+- calcula unidades a pedir respetando el pedido mínimo de cada proveedor;
+- calcula costo total = unidades × precio unitario;
+- estima el riesgo de desabastecimiento comparando los días de entrega con la cobertura de stock;
+- evalúa la vida útil disponible y recomienda la alternativa de menor costo total entre las elegibles.
+
+**Restricciones y datos faltantes:**
+
+- El pedido mínimo se respeta al calcular las unidades.
+- Si `vida_util_dias` o `fecha_caducidad` son nulos, el DSS muestra **“Restricción no disponible”**; no inventa valores.
+- **El presupuesto no está modelado**: el DSS muestra el costo total, pero no puede validar un monto disponible.
+- El criterio exacto para comparar `vida_util_dias` con `dias_entrega` es **provisional** y está pendiente de ratificación. La implementación actual exige que la vida útil restante y los días hasta la caducidad, después de descontar el tiempo de entrega, no sean negativos; el resultado se marca con `criterio_vida_util_provisional = True`.
+
+---
+
+## 3. Modelo de datos, auditoría y estado documental
+
+### 3.1 Los siete modelos
 
 | App | Modelo | Rol |
 |---|---|---|
@@ -86,372 +238,407 @@ Siete modelos relacionales sobre SQLite, distribuidos en tres aplicaciones:
 | `medicina` | `Consulta` | Atención clínica de una mascota |
 | `medicina` | `TratamientosConsulta` | Producto aplicado en una consulta |
 
-**Códigos legibles generados desde la PK:** `CLI-001`, `MAS-001`, `PRO-001`, `CON-0001` y `MOV-0001`. Se asignan automáticamente; no se capturan en formularios y se conserva `BigAutoField` como clave primaria.
+**Códigos legibles generados desde la PK:**
 
-**Integridad y trazabilidad:** `PROTECT` en las relaciones históricas entre los siete modelos y `CASCADE` únicamente en `ProveedoresAlternativos → Producto`. No se eliminan consultas, tratamientos ni movimientos desde la aplicación. `TratamientosConsulta.movimiento` es `OneToOneField` con `PROTECT`; `Movimiento.consulta` es FK opcional con `PROTECT` y restricción de entradas sin consulta / salidas con consulta; `UniqueConstraint(consulta, producto)` evita repetir un producto en la consulta. Las cantidades de existencia, stock mínimo, movimientos y tratamientos son decimales; el pedido mínimo de proveedores se mantiene entero. `Producto` incluye `vida_util_dias` (opcional) y el vencimiento se evalúa con la fecha local de Ecuador.
-
-El detalle de campos, relaciones, restricciones y reglas `on_delete` se encuentra en [`docs/modelo-datos.md`](docs/modelo-datos.md). La arquitectura de aplicaciones, integridad, atomicidad y pruebas está en [`docs/arquitectura.md`](docs/arquitectura.md). El estado de las decisiones aprobadas está en [`docs/revision-modelo-datos.md`](docs/revision-modelo-datos.md). El BPMN va en `docs/bpmn` *(pendiente)*.
-
-## 7. Arquitectura de aplicaciones
-
-| App | Responsabilidad | Modelos |
+| Entidad | Formato | Ejemplo |
 |---|---|---|
-| `core` | Página de inicio, plantillas base y utilidades comunes | — |
-| `clientes` | Propietarios y mascotas | `Cliente`, `Mascota` |
-| `inventario` | Existencias, kardex y proveedores de reposición | `Producto`, `Movimiento`, `ProveedoresAlternativos` |
-| `medicina` | Atención clínica y tratamientos | `Consulta`, `TratamientosConsulta` |
+| `Cliente` | `CLI-{pk:03d}` | `CLI-001` |
+| `Mascota` | `MAS-{pk:03d}` | `MAS-001` |
+| `Producto` | `PRO-{pk:03d}` | `PRO-001` |
+| `Consulta` | `CON-{pk:04d}` | `CON-0001` |
+| `Movimiento` | `MOV-{pk:04d}` | `MOV-0001` |
 
-## 8. Estado actual
+El código se completa después del `INSERT`, antes de confirmar la transacción. No se captura en formularios y no reemplaza a `BigAutoField`.
 
-La entrega se encuentra en **preparación técnica**. Esto es lo que existe hoy:
+### 3.2 Relaciones y políticas de borrado
 
-| Área | Estado |
+| Relación | Cardinalidad | `on_delete` | Motivo |
+|---|---|---|---|
+| `Mascota.cliente` | N:1 | `PROTECT` | No borrar un cliente con mascotas |
+| `Consulta.mascota` | N:1 | `PROTECT` | Conservar el historial clínico |
+| `Movimiento.producto` | N:1 | `PROTECT` | Conservar el kardex |
+| `TratamientosConsulta.producto` | N:1 | `PROTECT` | Conservar la trazabilidad |
+| `TratamientosConsulta.consulta` | N:1 | `PROTECT` | No borrar consultas con tratamientos |
+| `Movimiento.consulta` | N:1, opcional | `PROTECT` | No borrar consultas con movimientos |
+| `TratamientosConsulta.movimiento` | 1:1, opcional | `PROTECT` | No borrar movimientos vinculados |
+| `ProveedoresAlternativos.producto` | N:1 | `CASCADE` | Las alternativas no existen sin el producto |
+
+`CASCADE` es la **única** política de borrado en cascada entre los siete modelos. `registrado_por` es una FK opcional hacia `auth.User` y se mantiene con `SET_NULL`; su política definitiva está pendiente de ratificación y no forma parte de la matriz aprobada.
+
+### 3.3 Restricciones de integridad
+
+| Entidad | Restricciones |
 |---|---|
-| Proyecto Django 6.1.3 | Configurado |
-| Base de datos SQLite (`db.sqlite3`) | Configurada (se crea al ejecutar las migraciones) |
-| Aplicaciones `core`, `clientes`, `inventario`, `medicina` | Creadas y registradas |
-| Página de inicio con Bootstrap 5.3 | Disponible en `/` |
-| Rutas base de las apps | Incluidas (`/clientes/`, `/inventario/`, `/medicina/`) |
-| Configuración regional (`es-ec`, `America/Guayaquil`) | Aplicada |
-| Modelo de datos (7 modelos, `PROTECT`, códigos y restricciones) | Aprobado por el equipo; implementación pendiente |
-| Pruebas de humo | 6 pruebas en `core/tests.py` |
+| `Cliente` | `codigo` único; `cedula` única |
+| `Mascota` | `codigo` único; `peso >= 0` si está definido |
+| `Producto` | `existencia >= 0`; `stock_minimo >= 0`; `costo >= 0`; `vida_util_dias >= 0` si está definido |
+| `Movimiento` | `cantidad > 0`; coherencia `tipo` ↔ `consulta`: entrada sin consulta, salida con consulta |
+| `TratamientosConsulta` | `cantidad > 0`; `UniqueConstraint(consulta, producto)` |
+| `ProveedoresAlternativos` | `precio_unitario >= 0`; `dias_entrega >= 1`; `pedido_minimo >= 1`; `UniqueConstraint(producto, nombre)` |
 
-Pendiente de implementación:
+Las cantidades de existencia, stock mínimo, movimientos y tratamientos son `DecimalField(..., 2)`. El pedido mínimo de proveedores se mantiene entero. La matriz completa de campos está en [`docs/modelo-datos.md`](docs/modelo-datos.md).
 
-- Los siete modelos de negocio y sus migraciones.
-- Las vistas, formularios y plantillas de cada módulo.
-- El registro de los modelos en el administrador, sin exponer el borrado de consultas, tratamientos ni movimientos.
-- El flujo TPS atómico (registrar una consulta y descontar el inventario).
-- Los dos indicadores MIS y la comparación de proveedores del DSS.
-- Las pruebas de integridad, trazabilidad, atomicidad, MIS y DSS.
-- Los datos de prueba del caso válido y del caso de excepción.
+### 3.4 Trazabilidad y atomicidad
 
-> **Importante:** los módulos funcionales siguen en desarrollo. Las rutas
-> `/clientes/`, `/inventario/` y `/medicina/` están incluidas, pero **pueden
-> responder 404** porque todavía no tienen vistas implementadas. Solo la página
-> de inicio (`/`) y el administrador (`/admin/`) están operativos.
+- `Movimiento.consulta` indica qué consulta originó una salida.
+- `TratamientosConsulta.movimiento` indica qué movimiento generó cada tratamiento.
+- El `OneToOneField` impide que dos tratamientos apunten al mismo movimiento.
+- La capa de servicio valida que el movimiento enlazado pertenezca a la misma consulta, al mismo producto, sea de tipo `salida` y tenga la misma cantidad.
+- La consulta, sus tratamientos, sus movimientos y el descuento de existencias se ejecutan en una sola transacción (`transaction.atomic`).
+- El descuento usa una actualización condicional:
 
-## 9. Tecnologías
+```text
+UPDATE inventario_producto
+SET existencia = existencia - :cantidad
+WHERE id = :producto_id AND existencia >= :cantidad
+```
 
-| Herramienta | Versión |
+Si la actualización afecta cero filas, se revierte toda la operación. En SQLite no se depende de `SELECT ... FOR UPDATE`.
+
+### 3.5 Auditoría del modelo y de la documentación
+
+**Verificación realizada el 10 de diciembre de 2026 sobre `feat/modelos-tps-base` (HEAD `f60d20a`):**
+
+| Comprobación | Resultado |
 |---|---|
-| Python | 3.12 o superior (verificado con 3.15.2) |
-| Django | 6.1.3 |
-| Base de datos | SQLite (incluida con Python, vía ORM de Django) |
-| Bootstrap | 5.3 (CDN) |
+| `.\venv\Scripts\python.exe manage.py check` | Sin errores |
+| `.\venv\Scripts\python.exe manage.py makemigrations --check --dry-run` | `No changes detected` |
+| `.\venv\Scripts\python.exe manage.py test` | 57 pruebas, todas en verde |
+| Modelos, migraciones, admin, TPS, MIS, DSS y plantillas | Presentes en el código |
+| `db.sqlite3` versionado | No; está en `.gitignore` |
 
-## 10. Instrucciones de ejecución y datos de prueba
+**Concordancias encontradas:**
 
-### Requisitos previos
+- Los siete modelos del documento existen en `clientes/models.py`, `inventario/models.py` y `medicina/models.py`.
+- Las políticas `PROTECT`/`CASCADE`, los códigos desde la PK, las restricciones CHECK, los decimales, el `OneToOneField`, el `UniqueConstraint(consulta, producto)` y la entrada inicial coinciden en semántica con `docs/modelo-datos.md`.
+- El TPS atómico, el descuento condicional y la validación de vencimiento coinciden con `docs/revision-modelo-datos.md` y `docs/arquitectura.md`.
+- Los dos indicadores de `core/services.py` coinciden con las decisiones 3 y 12 de la revisión.
 
-- **Python 3.12 o superior** (Django 6.1.3 declara `Requires-Python >=3.12`).
-- **Git** instalado.
-- **pip**, que se incluye con Python.
+**Brechas y observaciones reales:**
 
-Verificar la versión instalada:
+| Hallazgo | Evidencia | Efecto |
+|---|---|---|
+| El nombre del `UniqueConstraint` de `TratamientosConsulta` difiere entre documento y código. | `docs/modelo-datos.md` usa `producto_unico_por_consulta`; `medicina/models.py` usa `uq_trat_consulta_producto`. | La regla es la misma; conviene alinear el nombre en la documentación o en el código. |
+| `docs/arquitectura.md` sigue describiendo una “fase de preparación” y marca modelos, rutas, TPS, MIS y DSS como pendientes. | El documento conserva la tabla de estado inicial y un árbol con `models.py (pendiente)`. | Documento desactualizado respecto del código; no se modificó porque esta entrega solo actualiza el README. |
+| La sección “Pendientes de implementación” de `docs/revision-modelo-datos.md` dice que faltan vistas, formularios, plantillas, MIS y DSS. | Esos elementos ya existen desde `0550ac0`. | El registro de decisiones sigue siendo válido, pero esa lista quedó obsoleta. |
+| El BPMN no está integrado en esta rama ni en `dev`. | Existe `docs/bpmn-auditoria.md` en la rama `docs/bpmn-auditoria-final` y en el PR #5, abierto. | La rúbrica de BPMN no queda cubierta por el contenido de esta rama. |
+| El documento BPMN del PR #5 menciona como MIS “consumo por producto y cobertura de stock”. | El código y las decisiones aprobadas implementan “consumo de productos” y “consultas por especialidad”. | Si el PR #5 se fusiona, debe corregirse esa discrepancia. |
+| No está el texto original de la revisión técnica de Leonardo Cruz. | `docs/revision-modelo-datos.md` deja una sección “Revisión original” vacía y explica que el archivo no estaba en el repositorio. | La aprobación de las 12 decisiones se registra en el documento, pero no se puede contrastar con el texto original. |
+| No hay revisiones de Pull Request registradas en GitHub. | Las consultas a los PR #1 a #5 devuelven listas de reviews vacías. | La revisión de Leonardo no es verificable como evento de GitHub; solo se cita en la documentación. |
+| La rama funcional no está fusionada. | `origin/dev` está en `b885345`; `feat/modelos-tps-base` termina en `f60d20a`; no hay PR para esa rama. | `dev` y `main` no ejecutan todavía la capa funcional. |
+| El README anterior hablaba de “presupuesto disponible” en el DSS. | No hay campo de presupuesto en los modelos ni parámetro en `comparar_proveedores`. | Esta versión retira esa afirmación: el DSS muestra costos, pero no valida presupuesto. |
 
-```bash
+### 3.6 Estado de la documentación
+
+| Documento | Estado | Contenido |
+|---|---|---|
+| `README.md` | Actualizado en esta entrega | Descripción, alcance, TPS/MIS/DSS, auditoría, ejecución, casos y equipo. |
+| `docs/modelo-datos.md` | Vigente; alineado en reglas | Referencia vinculante de los siete modelos, campos y restricciones; solo difiere el nombre de un `UniqueConstraint`. |
+| `docs/revision-modelo-datos.md` | Decisiones vigentes; una sección desactualizada | 12 decisiones registradas como aprobadas, matriz de relaciones y pendientes de ratificación. |
+| `docs/arquitectura.md` | Desactualizado | Conserva el estado de “preparación” y la lista de implementación pendiente. |
+| `docs/bpmn-auditoria.md` | Solo en rama/PR #5 | BPMN y auditoría; no está en `dev` ni en esta rama. |
+| Revisión original de Leonardo | Ausente | No fue incorporada al repositorio. |
+
+### 3.7 Decisiones pendientes de ratificación
+
+| Tema | Estado actual en el código | Qué falta |
+|---|---|---|
+| Política de `registrado_por` | `SET_NULL`, FK opcional a `auth.User` | Ratificar si se conserva o cambia; no se aprobó `PROTECT`. |
+| Criterio de vida útil del DSS | Implementación provisional en `inventario/services.py`, marcada como provisional | Definir y aprobar cómo se compara `vida_util_dias` con `dias_entrega`. |
+| Catálogo de especialidades | `Consulta.especialidad` es texto obligatorio, sin `choices` | Aprobar el catálogo y sus valores. |
+| Texto original de la revisión | Sección reservada en `docs/revision-modelo-datos.md` | Anexar el documento de Leonardo Cruz. |
+| BPMN | Documento en PR #5, no fusionado | Corregir la referencia al MIS y fusionar el PR. |
+| Integración de la rama funcional | `feat/modelos-tps-base` sin PR | Abrir PR hacia `dev`, revisar y fusionar; después `dev` → `main`. |
+
+---
+
+## 4. Ejecución reproducible y casos de prueba
+
+### 4.1 Requisitos
+
+- Python 3.12 o superior.
+- Git.
+- `pip`, incluido con Python.
+- Conexión a Internet para descargar Django y Bootstrap por CDN.
+
+Verificar Python:
+
+```powershell
 python --version
 ```
 
-> En Windows también se puede usar el lanzador `py` en lugar de `python`.
+### 4.2 Obtener la rama funcional
 
-### 1. Clonar el repositorio y ubicarse en `dev`
+La capa funcional **no está en `dev` ni en `main`**. Para reproducir esta entrega:
 
-El equipo trabaja sobre la rama **`dev`**: allí se integra la estructura técnica y
-se desarrollará el trabajo funcional. `main` queda como rama estable de entrega.
-
-> Estos pasos deben seguirse **cuando la estructura técnica ya esté publicada en
-> `dev`**. Si todavía no lo está, la rama no incluirá las aplicaciones ni la
-> configuración preparada.
-
-```bash
+```powershell
 git clone https://github.com/ssvv105/ERP-ACADEMICO.git
 cd ERP-ACADEMICO
-git switch dev
-git pull origin dev
+git fetch origin
+git switch feat/modelos-tps-base
+git pull origin feat/modelos-tps-base
 ```
 
-Si el proyecto ya está descargado, abrir una terminal en su carpeta raíz (donde
-se encuentra `manage.py`) y asegurarse de trabajar sobre `dev`:
+Si la rama no existe localmente, el comando `git switch feat/modelos-tps-base` la crea siguiendo a `origin/feat/modelos-tps-base`.
 
-```bash
-git switch dev
-git pull origin dev
-```
-
-### 2. Crear el entorno virtual
+### 4.3 Crear el entorno e instalar dependencias
 
 Desde la raíz del proyecto:
 
-```bash
+```powershell
 python -m venv venv
+.\venv\Scripts\python.exe -m pip install --upgrade pip
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 3. Activar el entorno virtual
+No es obligatorio activar el entorno si se invoca directamente `.\venv\Scripts\python.exe`.
 
-**Windows PowerShell:**
+### 4.4 Migrar, crear usuario y cargar datos demo
 
 ```powershell
-.\venv\Scripts\Activate.ps1
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py createsuperuser
+.\venv\Scripts\python.exe manage.py poblar_vetcore
 ```
 
-Si PowerShell bloquea la ejecución de scripts, habilitarla solo para la sesión actual:
+`createsuperuser` es opcional si no se usará `/admin/`. `poblar_vetcore` es idempotente: puede ejecutarse varias veces sin duplicar los datos de demostración.
+
+En una base recién migrada, el comando deja:
+
+- 2 clientes y 2 mascotas;
+- 7 productos (stock suficiente, stock bajo, vencido, sin stock e inactivo);
+- 7 proveedores alternativos;
+- 4 consultas en 3 especialidades;
+- 10 movimientos (entradas iniciales y salidas vinculadas a consultas).
+
+### 4.5 Iniciar el servidor
 
 ```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\venv\Scripts\python.exe manage.py runserver
 ```
 
-**Windows CMD:**
-
-```bat
-venv\Scripts\activate.bat
-```
-
-Cuando el entorno está activo, el prompt muestra el prefijo `(venv)`.
-
-### 4. Instalar las dependencias
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-Dependencias declaradas: Django 6.1.3, asgiref 3.13.0, sqlparse 0.6.1 y tzdata 2026.6.
-
-### 5. Ejecutar las migraciones
-
-```bash
-python manage.py migrate
-```
-
-Esto crea `db.sqlite3` y las tablas propias de Django (autenticación, sesiones y
-administrador). Los modelos de negocio todavía no existen, por lo que aún no
-generan tablas propias.
-
-### 6. Crear un superusuario
-
-```bash
-python manage.py createsuperuser
-```
-
-Se solicitarán nombre de usuario, correo (opcional) y contraseña.
-
-### 7. Iniciar el servidor
-
-```bash
-python manage.py runserver
-```
-
-### 8. Acceder al sistema
+Abrir `http://127.0.0.1:8000/`. Para detener el servidor: `Ctrl + C`.
 
 | Destino | URL |
 |---|---|
-| Página de inicio | http://127.0.0.1:8000/ |
-| Administrador de Django | http://127.0.0.1:8000/admin/ |
+| Página de inicio | `http://127.0.0.1:8000/` |
+| Clientes y mascotas | `http://127.0.0.1:8000/clientes/` |
+| Nuevo cliente | `http://127.0.0.1:8000/clientes/nuevo/` |
+| Inventario | `http://127.0.0.1:8000/inventario/` |
+| Entrada de inventario | `http://127.0.0.1:8000/inventario/entradas/` |
+| Kardex | `http://127.0.0.1:8000/inventario/kardex/` |
+| Proveedores alternativos | `http://127.0.0.1:8000/inventario/proveedores/` |
+| Consultas médicas | `http://127.0.0.1:8000/medicina/` |
+| Nueva consulta | `http://127.0.0.1:8000/medicina/nueva/` |
+| MIS | `http://127.0.0.1:8000/mis/` |
+| DSS | `http://127.0.0.1:8000/dss/` |
+| Administrador | `http://127.0.0.1:8000/admin/` |
 
-Para detener el servidor: `Ctrl + C`.
+### 4.6 Ejecutar las pruebas
 
-### 9. Ejecutar las pruebas
-
-```bash
-python manage.py test
+```powershell
+.\venv\Scripts\python.exe manage.py test
 ```
 
-Las pruebas usan una base de datos temporal y no modifican `db.sqlite3`.
+Resultado esperado en este commit:
 
-### Datos de prueba
+```text
+Ran 57 tests
+OK
+```
 
-Todavía **no existen datos de prueba**: los modelos, el TPS y las pantallas de
-captura aún no están implementados. Cuando se completen, esta sección documentará:
+Las pruebas usan una base temporal y no modifican `db.sqlite3`.
 
-- **Caso válido:** registrar una consulta con un producto con stock suficiente,
-  verificando la salida de inventario, el descuento de existencias y la
-  trazabilidad con la consulta.
-- **Caso de excepción:** intentar un tratamiento con stock insuficiente o con un
-  producto vencido (`fecha_caducidad` menor que la fecha local de Ecuador),
-  verificando que la operación se rechaza por completo y que el inventario no
-  cambia.
-- **Caso atómico:** una consulta con un tratamiento válido y otro inválido no
-  debe dejar consulta, movimiento ni descuento parcial.
-- **Caso de entrada inicial:** crear un producto con existencia mayor a 0 debe
-  generar un movimiento de entrada inicial sin consulta.
+### 4.7 Caso válido: consulta con tratamiento
 
-## 11. Cómo trabajamos en GitHub
+1. Ejecutar `poblar_vetcore`.
+2. Abrir `/inventario/` y anotar la existencia de **Amoxicilina 250 mg** (en una base demo nueva: `20.00`).
+3. Abrir `/medicina/nueva/`.
+4. Seleccionar la mascota **Luna**, especialidad **Medicina general**, escribir un diagnóstico y agregar un tratamiento con **Amoxicilina 250 mg** y cantidad `2.00`.
+5. Enviar el formulario.
 
-2. Agrega un tratamiento: un producto del inventario (medicamento o vacuna) y su cantidad.
-3. El sistema valida las reglas del negocio:
-   - la cantidad es mayor a 0,
-   - el producto está activo,
-   - el producto no está vencido,
-   - hay stock suficiente.
-4. Si todo es válido: guarda la consulta, crea un **movimiento de salida** con el `idConsulta` que lo originó y descuenta la existencia del producto.
-5. Muestra un mensaje de confirmación.
+**Resultado esperado:**
 
-**Excepción:** si el stock es insuficiente o el producto está vencido, la operación se rechaza, se muestra el motivo y **no se guarda ni se descuenta nada**.
+- mensaje de éxito con el código `CON-...`;
+- redirección al detalle de la consulta;
+- el detalle muestra el tratamiento y su movimiento `MOV-...`;
+- la existencia de Amoxicilina baja de `20.00` a `18.00`;
+- el kardex muestra una salida de `2.00` enlazada a la consulta.
 
-**Efecto verificable entre módulos:** en Inventario baja la existencia y el kardex muestra el movimiento enlazado a la consulta.
+### 4.8 Caso de excepción: vencido, sin stock o atomicidad
 
-## 4. Información gerencial (MIS)
+**Producto vencido**
 
-Ambos indicadores se calculan a partir de los movimientos de salida que genera el TPS.
+1. Abrir `/medicina/nueva/`.
+2. Usar **Ibuprofeno veterinario (vencido)** con cantidad `1.00`.
+3. Enviar.
 
-| Indicador | Fórmula | Período | Pregunta de gestión |
-|---|---|---|---|
-| Consumo por producto | Suma de las cantidades de salida del producto | Mensual | ¿Qué medicamentos y vacunas se consumen más? |
-| Cobertura de stock | Existencia actual ÷ consumo diario promedio (si no hay consumo: "sin consumo") | Últimos 30 días | ¿Para cuántos días alcanza el stock actual? |
+**Resultado esperado:** mensaje de error que indica que el producto está vencido. No se crea la consulta, no se crea movimiento y la existencia del producto no cambia.
 
-## 5. Apoyo a decisiones (DSS)
+**Producto sin stock**
 
-- **Decisión:** cómo reponer un medicamento para el próximo mes.
-- **Alternativas:** Proveedor A (más barato, entrega lenta, pedido mínimo grande) vs. Proveedor B (más caro, entrega rápida).
-- **Datos del ERP:** consumo diario promedio (del TPS), existencia actual y stock mínimo.
-- **Restricciones:** presupuesto disponible y vida útil del producto.
-- **Comparación:** costo total y riesgo de quedarse sin stock mientras llega el pedido.
-- **Supuesto que se varía:** la demanda sube un 30 % → se muestra cómo cambia la recomendación.
+1. Abrir `/medicina/nueva/`.
+2. Usar **Producto sin stock (demo excepción)** con cantidad `1.00`.
+3. Enviar.
 
-## 6. Modelo de datos (resumen)
+**Resultado esperado:** mensaje de stock insuficiente con la existencia disponible (`0.00`). No se crea la consulta ni el movimiento.
 
-Cinco colecciones en MongoDB:
+**Atomicidad**
 
-| Colección | Módulo | Campos principales |
-|---|---|---|
-| `Clientes` | Clientes y mascotas | código (CLI-001), cédula, nombres, teléfono, correo |
-| `Mascotas` | Clientes y mascotas | código (MAS-001), idCliente, nombre, especie, raza, fecha de nacimiento |
-| `Consultas` | Gestión médica | código (CON-0001), idMascota, veterinario, fecha, diagnóstico, **tratamientos** (anidados: idProducto, cantidad, idMovimiento) |
-| `Productos` | Inventario | código (PRO-001), nombre, tipo (medicamento / vacuna / insumo), existencia, stock mínimo, caducidad, activo, **proveedores** (anidados: nombre, precio, días de entrega, pedido mínimo) |
-| `Movimientos` | Inventario | código (MOV-0001), idProducto, tipo (entrada / salida), cantidad, fecha, idConsulta |
+1. Abrir `/medicina/nueva/`.
+2. Agregar un tratamiento válido (por ejemplo, Amoxicilina `1.00`) y otro inválido (Ibuprofeno vencido `1.00`) en la misma consulta.
+3. Enviar.
 
-**Trazabilidad en los dos sentidos:** `Movimientos.idConsulta` indica qué consulta originó la salida, y `Consultas.tratamientos[].idMovimiento` indica qué movimiento generó cada tratamiento.
+**Resultado esperado:** la operación se rechaza completa. No queda consulta, no queda tratamiento, no queda movimiento y la existencia de Amoxicilina no cambia.
 
-El modelo completo y su diagrama van en `docs/modelo-datos.md` *(pendiente)*. El BPMN va en `docs/bpmn` *(pendiente)*.
+El producto **Producto inactivo (demo excepción)** no aparece en el formulario porque la vista solo ofrece productos activos; la regla de rechazo por inactividad se verifica en el servicio y en las pruebas automatizadas.
 
-## 7. Tecnologías
+### 4.9 Entrada inicial y movimientos
 
-| Herramienta | Versión |
-|---|---|
-| Python | 3.12 o superior (el equipo usa 3.14) |
-| Django | 6.1 |
-| django-mongodb-backend | 6.1 |
-| MongoDB | Atlas (en la nube) |
-| Bootstrap | 5 (interfaz) |
+1. Abrir `/inventario/nuevo/`.
+2. Crear un producto con existencia inicial `5.00`.
+3. Guardar y revisar `/inventario/kardex/`.
 
-## 8. Cómo trabajamos en GitHub
-main
+**Resultado esperado:** el producto recibe un código `PRO-...` y se crea un movimiento de entrada `MOV-...` por `5.00`, sin consulta. Si el producto se crea con existencia `0.00`, no se genera movimiento inicial.
 
-1. **Nadie trabaja directo en `main` ni en `dev`.**
-   - `main` = versión estable para la entrega.
-   - `dev` = donde se junta el trabajo de todos.
-2. **Una rama por tarea**, creada desde el `dev` más reciente:
-   ```bash
-   git checkout dev
-   git pull origin dev
-   git checkout -b feat/nombre-de-la-tarea
-   ```
-3. Se hacen commits pequeños con mensajes claros y se sube la rama:
-   ```bash
-   git push -u origin feat/nombre-de-la-tarea
-   ```
-4. Se abre un **Pull Request hacia `dev`**. **Leonardo (Supervisor)** revisa el cambio y lo aprueba antes de fusionarlo. Cada PR queda como evidencia de qué se hizo, cuándo y quién lo integró.
+Las entradas posteriores se registran en `/inventario/entradas/`; también crean un movimiento de entrada sin consulta y actualizan la existencia de forma atómica.
 
-4. Se abre un **Pull Request hacia `dev`**. **Leonardo (Supervisor)** lo revisa y lo aprueba, y luego se fusiona.
+### 4.10 MIS y DSS con los datos demo
 
-5. Al final, cuando `dev` está estable, se fusiona `dev` → `main`.
+**MIS**
 
-**Nombres de ramas:** `feat/...` para funcionalidades, `docs/...` para documentación, `fix/...` para correcciones.
+1. Abrir `/mis/`.
+2. Revisar el período seleccionado y cambiar de mes si es necesario.
 
+**Resultado esperado:** dos tablas, una por indicador, con fórmula, pregunta de gestión, valores y porcentajes. En una base demo nueva del mismo mes, **antes de registrar las consultas de los casos 4.7 a 4.9**: 4 consultas (Medicina general 1, Dermatología 1, Traumatología 2) y 13 unidades consumidas (Amoxicilina 3, Solución fisiológica 2, Meloxicam 8). Los valores dependen del período y de las consultas que se hayan registrado después.
 
-## 12. Plan de trabajo
+**DSS**
 
-## 9. Plan de trabajo
- main
+1. Abrir `/dss/`.
+2. Seleccionar **Meloxicam 2 mg (demo DSS)**.
+3. Revisar las dos alternativas y el escenario +30 %.
 
-| Fecha | Tarea | Rama | Responsable |
-|---|---|---|---|
-| Lun 30 nov | Plan del proyecto en este README | `docs/readme-plan` | Henry |
-| Mar 1 dic | Modelo de datos y diagrama | `docs/modelo-datos` | Henry |
-| Mar 1 – Mié 2 dic | Diagrama BPMN (responsables, decisión y excepción) | `docs/bpmn` | Leonardo |
- dev
-| Mié 2 dic | Revisión del modelo y aprobación de las decisiones de integridad, trazabilidad y DSS | `docs/revision-modelo-datos` | Leonardo + equipo |
-| Mié 2 dic | Proyecto Django base sobre SQLite (preparación técnica publicada en `dev`) | `feat/django-base` | Henry |
+**Resultado esperado:** se muestran dos proveedores, la demanda base, la demanda con +30 %, las unidades a pedir, el costo total, el tiempo de entrega, el pedido mínimo, el riesgo y la restricción de vida útil. Con los datos demo, la alternativa de menor costo total es **Farmacéutica Andina** (7 días de entrega), mientras **Distribuidora VetSalud** entrega en 2 días pero tiene mayor costo total. La recomendación prioriza costo; el riesgo y la vida útil se muestran para que la persona decida.
 
-| Mié 2 dic | Proyecto Django base y conexión a MongoDB Atlas | `feat/django-base` | Henry |
-main
-| Jue 3 dic | Clientes, mascotas e inventario | `feat/clientes-inventario` | Henry |
-| Vie 4 dic | Consulta médica, TPS y excepción | `feat/consulta-tps` | Henry |
-| Sáb 5 dic | MIS (2 indicadores) y DSS | `feat/mis-dss` | Henry |
-| Dom 6 dic | Interfaz Bootstrap y mensajes | `feat/interfaz` | Henry |
-| Dom 6 dic | Datos de prueba (caso válido y excepción) | `feat/datos-prueba` | Santiago |
-| Lun 7 dic | README final, documento Word y merge `dev` → `main` | `docs/readme-final` | Santiago + Henry |
-| Mar 8 dic | Ensayo de la sustentación | — | Todos |
-| **Mié 9 dic** | **Sustentación** | — | Todos |
-| Vie 11 dic, 09h00 | Entrega final | — | Todos |
+---
 
+## 5. Equipo, aportes y evidencia
 
-Tareas permanentes: **Santiago** administra el repositorio y protege `main`; **Leonardo** revisa los Pull Requests.
+### 5.1 Roles y aportes verificables
 
-## 13. Lista de verificación (rúbrica)
+La siguiente tabla distingue el **rol declarado en el plan** del **aporte que puede verificarse en Git/GitHub**. No se asignan aportes sin evidencia.
 
-- [ ] Análisis del sistema de información: problema, usuarios, justificación del ERP, TPS → MIS → DSS (20)
-- [ ] BPMN con responsables, decisión y excepción, y modelo de datos (15)
-- [ ] Dos módulos con operaciones propias, efecto entre módulos y trazabilidad (`PROTECT`, códigos, restricciones) (20)
-- [ ] MIS: dos indicadores/áreas con fórmula, período y pregunta (10)
-- [ ] DSS: decisión, alternativas con datos y variación de un supuesto (10)
-- [ ] Persistencia en SQLite desde Django (10)
+| Integrante | GitHub | Rol declarado | Aporte verificable | Evidencia | Límite de la evidencia |
+|---|---|---|---|---|---|
+| **Santiago Vásconez** | `@ssvv105` | Administrador del repositorio y responsable técnico | Modelo relacional, documentación, implementación de modelos, TPS, MIS, DSS, interfaz y pruebas | PR #2, PR #3 y PR #4; commits `0fe512d`, `9b943e3`, `0550ac0`, `f60d20a`, `ede0816` | Concentra la mayor parte de la autoría del historial inspeccionado. |
+| **Henry Ariel Ramírez** | `@elarielillo` | Programador (según el plan inicial) | Plan inicial del proyecto: alcance, TPS, MIS, DSS, modelo y cronograma | PR #1; commit `6772be5` | No se encontraron commits de código con su autoría en el historial inspeccionado; no se le atribuyen módulos. |
+| **Leonardo Cruz** | `@leotrex090` | Supervisor / revisor | BPMN y auditoría del repositorio en una rama no integrada | PR #5; commits `521d500`, `cc83e89`; `docs/bpmn-auditoria.md` | La revisión técnica se cita en `docs/revision-modelo-datos.md`, pero el texto original no está en el repositorio y no hay una revisión de PR registrada en GitHub. |
 
-Tareas permanentes: **Santiago** protege `main` en GitHub. **Leonardo** revisa y aprueba cada Pull Request.
+### 5.2 Pull Requests y estado real
 
-## 10. Lista de verificación (rúbrica)
-
-- [ ] Análisis del sistema de información: problema, usuarios, justificación del ERP, TPS → MIS → DSS (20)
-- [ ] BPMN con responsables, decisión y excepción, y modelo de datos (15)
-- [ ] Dos módulos con operaciones propias, efecto entre módulos y trazabilidad (20)
-- [ ] MIS: dos indicadores con fórmula, período y pregunta (10)
-- [ ] DSS: decisión, alternativas con datos y variación de un supuesto (10)
-- [ ] Persistencia en MongoDB desde Django (10)
-
-- [ ] Gestión del equipo: roles, aportes verificables, revisión (5)
-- [ ] Interfaz: navegación, pantallas legibles, mensajes (5)
-- [ ] Caso válido y excepción demostrados, ejecución reproducible (5)
-
-
-## 14. Registro de cambios
-
-| Fecha | Cambio | Responsable | Evidencia |
-|---|---|---|---|
-| 30 nov 2026 | Plan inicial del proyecto, alcance, TPS, MIS y DSS | Henry Ariel Ramírez | PR #1 |
-| 1 dic 2026 | Versión anterior del modelo (cinco colecciones); relaciones, reglas TPS y métricas MIS, reemplazada por el modelo relacional | **Santiago Vásconez** | PR #2 |
-| 2 dic 2026 | Preparación técnica: 4 apps, rutas, plantillas Bootstrap, pruebas y documentación; modelo migrado a SQLite (7 modelos relacionales) | **Santiago Vásconez** | commit `0fe512d` |
-| 2 dic 2026 | Aprobación de las 12 decisiones de modelo de datos: `PROTECT`, códigos desde la PK, `OneToOneField`, CHECKs, cantidades decimales, `vida_util_dias` y TPS atómico | **Equipo** (revisión de Leonardo Cruz) | `docs/revision-modelo-datos.md` |
-| 2 dic 2026 | Auditoría final de coherencia documental: modelos, `PROTECT`/`CASCADE`, TPS/MIS/DSS, códigos, decimales, `vida_util_dias` y separación de pendientes | **Santiago Vásconez** | `docs/revision-modelo-datos.md` |
-
-## 15. Pendiente para la entrega final
-
-- Análisis del sistema de información
-- Datos de prueba con el resultado esperado
-- Enlaces a la evidencia de cada integrante
-- Definir el catálogo de especialidades veterinarias y sus valores concretos; no se inventan en esta entrega
-- Ratificar la política de `registrado_por`: se mantiene `SET_NULL` como comportamiento previo y no se aprobó `PROTECT`
-- Definir el criterio exacto del DSS para comparar `dias_entrega` con la vida útil del producto
-- Anexar el texto original de la revisión de Leonardo en `docs/revision-modelo-datos.md` (no estaba en el repositorio al actualizar la documentación)
-
-## 16. Equipo
-
-## 11. Pendiente para la entrega final
-
-- Análisis del sistema de información
-- Instrucciones de ejecución
-- Datos de prueba con el resultado esperado
-- Enlaces a la evidencia de cada integrante
-
-## 12. Equipo
-
-
-| Integrante | Rol | Tareas | Aporte | Evidencia |
+| PR | Rama | Autor | Estado | Contenido |
 |---|---|---|---|---|
-| Santiago Vásconez | Administrador | Repositorio, protección de `main`, datos de prueba, README final, documento Word | *pendiente* | *enlace* |
-| Henry Ariel Ramírez | Programador | Modelo de datos, proyecto Django, módulos, TPS, MIS, DSS, interfaz | *pendiente* | *enlace* |
+| #1 | `docs/readme-plan` | `@elarielillo` | Fusionado | Plan inicial del proyecto. |
+| #2 | `docs/modelo-datos-ajustado` | `@ssvv105` | Fusionado | Modelo inicial de cinco colecciones, reemplazado después por el modelo relacional. |
+| #3 | `feat/implementacion-django-base` | `@ssvv105` | Abierto | Base técnica Django + SQLite; la implementación continuó en `feat/modelos-tps-base`. |
+| #4 | `docs/revision-modelo-datos` | `@ssvv105` | Fusionado | Auditoría de coherencia y registro de las 12 decisiones. |
+| #5 | `docs/bpmn-auditoria-final` | `@leotrex090` | Abierto | Documento BPMN y auditoría; no está fusionado. |
 
-| Leonardo Cruz | Supervisor | Diagrama BPMN y revisión de Pull Requests | *pendiente* | *enlace* |
+**Comparación de la rama funcional con `dev`:**
 
-| Leonardo Cruz | Supervisor | BPMN, revisión y aprobación de Pull Requests | *pendiente* | *enlace* |
+`https://github.com/ssvv105/ERP-ACADEMICO/compare/dev...feat/modelos-tps-base?expand=1`
 
+### 5.3 Flujo de trabajo declarado y lo que muestra el historial
+
+**Flujo declarado:**
+
+1. `main` es la versión estable de entrega.
+2. `dev` integra el trabajo del equipo.
+3. Cada tarea se hace en una rama `feat/...`, `docs/...` o `fix/...`.
+4. Se abre un Pull Request hacia `dev`.
+5. Otro integrante revisa y aprueba antes de fusionar.
+6. Cuando `dev` está estable, se fusiona `dev` → `main`.
+
+**Lo que muestra el historial:**
+
+- Los PR #1, #2 y #4 están fusionados.
+- Los PR #3 y #5 están abiertos.
+- No hay revisiones de PR registradas en GitHub para #1 a #5.
+- La rama funcional `feat/modelos-tps-base` no tiene PR y no está en `dev` ni en `main`.
+- La aprobación de las 12 decisiones está asentada en `docs/revision-modelo-datos.md`, pero no como revisión de GitHub.
+
+### 5.4 Cronología verificable
+
+| Fecha | Hecho | Evidencia |
+|---|---|---|
+| 11 nov 2026 | Commit inicial del repositorio | `d547907` |
+| 30 nov 2026 | Plan inicial del proyecto | PR #1; commit `6772be5` de `@elarielillo` |
+| 1 dic 2026 | Modelo de cinco colecciones y adaptación inicial | PR #2; commits de `@ssvv105` |
+| 2 dic 2026 | Base técnica Django + SQLite y documentación | PR #3; commit `0fe512d` |
+| 7 dic 2026 | Modelos, migraciones, admin, TPS y pruebas | `9b943e3` |
+| 7 dic 2026 | TPS, MIS, DSS, formularios, vistas y Bootstrap | `0550ac0` |
+| 7 dic 2026 | Corrección de barras MIS y tabla de productos | `f60d20a` |
+| 7 dic 2026 | Auditoría de coherencia del modelo | `ede0816`; PR #4 |
+| 8 dic 2026 | BPMN y auditoría en rama separada | `521d500`, `cc83e89`; PR #5 de `@leotrex090` |
+
+### 5.5 Cobertura de la rúbrica
+
+| Criterio | Evidencia en el repositorio | Estado |
+|---|---|---|
+| Análisis del sistema: problema, usuarios, justificación, TPS → MIS → DSS | Secciones 1 y 2 de este README | Cubierto en el README; no hay un documento de análisis independiente. |
+| BPMN con responsables, decisión y excepción | `docs/bpmn-auditoria.md` solo en PR #5, no fusionado | Parcial: falta integrar y corregir el documento. |
+| Modelo de datos | Siete modelos, migraciones y `docs/modelo-datos.md` | Cubierto. |
+| Dos módulos con operaciones propias y efecto entre módulos | Medicina e Inventario; TPS atómico y kardex | Cubierto. |
+| Trazabilidad con `PROTECT`, códigos y restricciones | Modelos, servicios y pruebas | Cubierto. |
+| MIS: dos indicadores con fórmula, período y pregunta | `core/services.py`, `/mis/` y pruebas | Cubierto. |
+| DSS: decisión, alternativas, datos y variación de un supuesto | `inventario/services.py`, `/dss/` y pruebas | Cubierto; el criterio de vida útil es provisional. |
+| Persistencia en SQLite desde Django | `settings.py`, migraciones y `db.sqlite3` local | Cubierto. |
+| Gestión del equipo: roles, aportes y revisión | Sección 5 y PRs #1 a #5 | Parcial: falta una revisión de PR registrada y el texto de Leonardo. |
+| Interfaz: navegación, pantallas y mensajes | Plantillas Bootstrap y mensajes de éxito/error | Cubierto. |
+| Caso válido y excepción reproducibles | Secciones 4.7 a 4.9 y 57 pruebas | Cubierto. |
+
+### 5.6 Pendientes para cerrar la entrega
+
+1. Abrir un PR de `feat/modelos-tps-base` hacia `dev`, revisarlo y fusionarlo; después fusionar `dev` → `main`.
+2. Corregir `docs/arquitectura.md` para que refleje la implementación actual.
+3. Alinear el nombre del `UniqueConstraint` de `TratamientosConsulta` entre `docs/modelo-datos.md` y `medicina/models.py`.
+4. Actualizar la sección “Pendientes de implementación” de `docs/revision-modelo-datos.md`.
+5. Corregir el BPMN del PR #5: el MIS implementado es “consultas por especialidad”, no “cobertura de stock”.
+6. Anexar el texto original de la revisión de Leonardo Cruz.
+7. Ratificar la política de `registrado_por`, el criterio de vida útil del DSS y el catálogo de especialidades.
+
+---
+
+## Fuentes y trazabilidad
+
+### Documentos del repositorio
+
+- [`docs/modelo-datos.md`](docs/modelo-datos.md) — referencia vinculante de los siete modelos.
+- [`docs/revision-modelo-datos.md`](docs/revision-modelo-datos.md) — 12 decisiones registradas y pendientes.
+- [`docs/arquitectura.md`](docs/arquitectura.md) — arquitectura; su estado inicial está desactualizado.
+
+### Código relevante
+
+- `core/services.py` — cálculo de los dos indicadores MIS y períodos disponibles.
+- `medicina/services.py` — TPS atómico de consulta con tratamientos.
+- `inventario/services.py` — entrada de inventario, movimiento inverso y DSS.
+- `core/management/commands/poblar_vetcore.py` — datos demo idempotentes.
+- `clientes/tests.py`, `core/tests.py`, `inventario/tests.py`, `medicina/tests.py` — 57 pruebas.
+
+### Pull Requests
+
+- PR #1: `https://github.com/ssvv105/ERP-ACADEMICO/pull/1`
+- PR #2: `https://github.com/ssvv105/ERP-ACADEMICO/pull/2`
+- PR #3: `https://github.com/ssvv105/ERP-ACADEMICO/pull/3`
+- PR #4: `https://github.com/ssvv105/ERP-ACADEMICO/pull/4`
+- PR #5: `https://github.com/ssvv105/ERP-ACADEMICO/pull/5`
+
+### Comparación de la rama funcional
+
+`https://github.com/ssvv105/ERP-ACADEMICO/compare/dev...feat/modelos-tps-base?expand=1`
+
+---
+
+**Última verificación:** 10 de diciembre de 2026, sobre `feat/modelos-tps-base` (`f60d20a`).
+
+`manage.py check` sin errores · `makemigrations --check` sin cambios · 57 pruebas OK.

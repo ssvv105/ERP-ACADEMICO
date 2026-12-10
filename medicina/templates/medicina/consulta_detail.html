@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}{{ consulta.codigo }} &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'medicina:consulta_list' %}">Consultas</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ consulta.codigo }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Consulta {{ consulta.codigo }}</h1>
+    <p class="text-body-secondary mb-0">
+      {{ consulta.fecha_hora|date:"d/m/Y H:i" }} &middot; {{ consulta.especialidad }}
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'medicina:consulta_list' %}">Volver al listado</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-transparent fw-semibold">Datos clínicos</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Mascota</dt>
+          <dd class="col-sm-8">
+            {{ consulta.mascota.nombre }} ({{ consulta.mascota.codigo }})
+            &middot;
+            <a href="{% url 'clientes:cliente_detail' consulta.mascota.cliente.pk %}">
+              {{ consulta.mascota.cliente.nombres }}
+            </a>
+          </dd>
+          <dt class="col-sm-4">Especialidad</dt>
+          <dd class="col-sm-8">{{ consulta.especialidad }}</dd>
+          <dt class="col-sm-4">Diagnóstico</dt>
+          <dd class="col-sm-8">{{ consulta.diagnostico|linebreaksbr }}</dd>
+          <dt class="col-sm-4">Notas</dt>
+          <dd class="col-sm-8">{{ consulta.notas|default:"—"|linebreaksbr }}</dd>
+          <dt class="col-sm-4">Registrado por</dt>
+          <dd class="col-sm-8">
+            {% if consulta.registrado_por %}
+              {{ consulta.registrado_por.username }}
+            {% else %}
+              Sistema
+            {% endif %}
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-transparent fw-semibold">Trazabilidad</div>
+      <div class="card-body small">
+        <p class="mb-2">
+          Cada tratamiento generó un movimiento de salida enlazado de forma
+          uno a uno. El stock se descontó en la misma transacción.
+        </p>
+        <p class="mb-0 text-body-secondary">
+          Las consultas, sus tratamientos y los movimientos no se editan ni se
+          eliminan desde la aplicación.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="h5 mb-2">Tratamientos</h2>
+<div class="card shadow-sm mb-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th class="text-end">Cantidad</th>
+          <th>Movimiento de salida</th>
+          <th class="text-end">Fecha del movimiento</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tratamiento in tratamientos %}
+          <tr>
+            <td>{{ tratamiento.producto.codigo }} &middot; {{ tratamiento.producto.nombre }}</td>
+            <td class="text-end">{{ tratamiento.cantidad }}</td>
+            <td>
+              {% if tratamiento.movimiento %}
+                <span class="fw-semibold">{{ tratamiento.movimiento.codigo }}</span>
+              {% else %}
+                <span class="text-body-secondary">Sin movimiento</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if tratamiento.movimiento %}
+                {{ tratamiento.movimiento.fecha|date:"d/m/Y H:i" }}
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="text-center text-body-secondary py-4">
+              La consulta no tiene tratamientos registrados.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2 class="h5 mb-2">Movimientos asociados</h2>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Tipo</th>
+          <th>Producto</th>
+          <th class="text-end">Cantidad</th>
+          <th>Fecha</th>
+          <th>Registrado por</th>
+          <th>Observación</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for movimiento in movimientos %}
+          <tr>
+            <td class="fw-semibold">{{ movimiento.codigo }}</td>
+            <td>
+              {% if movimiento.tipo == "entrada" %}
+                <span class="badge text-bg-success">Entrada</span>
+              {% else %}
+                <span class="badge text-bg-primary">Salida</span>
+              {% endif %}
+            </td>
+            <td>{{ movimiento.producto.codigo }} &middot; {{ movimiento.producto.nombre }}</td>
+            <td class="text-end">{{ movimiento.cantidad }}</td>
+            <td class="text-nowrap">{{ movimiento.fecha|date:"d/m/Y H:i" }}</td>
+            <td>
+              {% if movimiento.registrado_por %}
+                {{ movimiento.registrado_por.username }}
+              {% else %}
+                Sistema
+              {% endif %}
+            </td>
+            <td class="small">{{ movimiento.observacion|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-body-secondary py-4">
+              No hay movimientos asociados.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

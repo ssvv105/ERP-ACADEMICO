@@ -16,7 +16,7 @@
         <span class="badge text-bg-primary">Django 6.1</span>
         <span class="badge text-bg-primary">SQLite</span>
         <span class="badge text-bg-primary">Bootstrap 5.3</span>
-        <span class="badge text-bg-secondary">Etapa: preparación técnica</span>
+        <span class="badge text-bg-success">Operativo</span>
       </div>
     </div>
     <div class="col-lg-4 text-lg-end">
@@ -25,65 +25,122 @@
   </div>
 </section>
 
-<h2 class="h4 mb-3">Módulos del sistema</h2>
-<div class="row g-3">
-  <div class="col-md-4">
-    <div class="card h-100 shadow-sm">
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100 text-center">
       <div class="card-body">
-        <h3 class="h5 card-title">Clientes y mascotas</h3>
-        <p class="card-text text-body-secondary">
-          Registro de propietarios y de sus mascotas.
-        </p>
-        <ul class="small text-body-secondary mb-0">
-          <li>Clientes</li>
-          <li>Mascotas</li>
-        </ul>
-      </div>
-      <div class="card-footer bg-transparent border-0 pb-3">
-        <span class="badge text-bg-light border">En preparación</span>
+        <div class="text-body-secondary small">Clientes</div>
+        <div class="display-6 fw-semibold">{{ total_clientes }}</div>
       </div>
     </div>
   </div>
-  <div class="col-md-4">
-    <div class="card h-100 shadow-sm">
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100 text-center">
       <div class="card-body">
-        <h3 class="h5 card-title">Inventario y almacén</h3>
-        <p class="card-text text-body-secondary">
-          Existencias, movimientos de entrada y salida, y proveedores de reposición.
-        </p>
-        <ul class="small text-body-secondary mb-0">
-          <li>Productos</li>
-          <li>Movimientos</li>
-          <li>Proveedores alternativos</li>
-        </ul>
-      </div>
-      <div class="card-footer bg-transparent border-0 pb-3">
-        <span class="badge text-bg-light border">En preparación</span>
+        <div class="text-body-secondary small">Productos</div>
+        <div class="display-6 fw-semibold">{{ total_productos }}</div>
       </div>
     </div>
   </div>
-  <div class="col-md-4">
-    <div class="card h-100 shadow-sm">
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100 text-center">
       <div class="card-body">
-        <h3 class="h5 card-title">Medicina</h3>
-        <p class="card-text text-body-secondary">
-          Consultas clínicas y tratamientos aplicados con productos del inventario.
-        </p>
-        <ul class="small text-body-secondary mb-0">
-          <li>Consultas</li>
-          <li>Tratamientos de consulta</li>
-        </ul>
+        <div class="text-body-secondary small">Consultas</div>
+        <div class="display-6 fw-semibold">{{ total_consultas }}</div>
       </div>
-      <div class="card-footer bg-transparent border-0 pb-3">
-        <span class="badge text-bg-light border">En preparación</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100 text-center">
+      <div class="card-body">
+        <div class="text-body-secondary small">Productos con stock bajo</div>
+        <div class="display-6 fw-semibold {% if productos_stock_bajo %}text-warning-emphasis{% endif %}">
+          {{ productos_stock_bajo }}
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="alert alert-light border mt-4 mb-0" role="note">
-  <strong>Nota:</strong> esta entrega corresponde a la preparación técnica.
-  Los modelos, el flujo TPS y los indicadores MIS/DSS se implementarán en las
-  siguientes fases.
+<h2 class="h4 mb-3">Módulos del sistema</h2>
+<div class="row g-3">
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h3 class="h5 card-title">Clientes y mascotas</h3>
+        <p class="card-text text-body-secondary">
+          Registro de propietarios y de sus mascotas, con datos clínicos básicos.
+        </p>
+        <ul class="small text-body-secondary mb-0">
+          <li>Listado, alta y edición de clientes</li>
+          <li>Mascotas asociadas al propietario</li>
+        </ul>
+      </div>
+      <div class="card-footer bg-transparent border-0 pb-3">
+        <a class="btn btn-sm btn-primary" href="{% url 'clientes:cliente_list' %}">Abrir módulo</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h3 class="h5 card-title">Inventario y almacén</h3>
+        <p class="card-text text-body-secondary">
+          Existencias, movimientos de entrada y salida, kardex y proveedores.
+        </p>
+        <ul class="small text-body-secondary mb-0">
+          <li>Productos y alertas de stock bajo</li>
+          <li>Kardex de solo lectura</li>
+          <li>Proveedores alternativos</li>
+        </ul>
+      </div>
+      <div class="card-footer bg-transparent border-0 pb-3">
+        <a class="btn btn-sm btn-primary" href="{% url 'inventario:producto_list' %}">Abrir módulo</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body">
+        <h3 class="h5 card-title">Medicina</h3>
+        <p class="card-text text-body-secondary">
+          Consultas clínicas con tratamientos que descuentan stock de forma atómica.
+        </p>
+        <ul class="small text-body-secondary mb-0">
+          <li>Consulta con uno o varios tratamientos</li>
+          <li>Movimiento de salida por tratamiento</li>
+        </ul>
+      </div>
+      <div class="card-footer bg-transparent border-0 pb-3">
+        <a class="btn btn-sm btn-primary" href="{% url 'medicina:consulta_list' %}">Abrir módulo</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-6">
+    <div class="card h-100 shadow-sm border-primary-subtle">
+      <div class="card-body">
+        <h3 class="h5 card-title">MIS: indicadores</h3>
+        <p class="card-text text-body-secondary">
+          Consumo de productos y consultas por especialidad, con filtro mensual.
+        </p>
+      </div>
+      <div class="card-footer bg-transparent border-0 pb-3">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'mis' %}">Ver indicadores</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-6">
+    <div class="card h-100 shadow-sm border-primary-subtle">
+      <div class="card-body">
+        <h3 class="h5 card-title">DSS: reposición</h3>
+        <p class="card-text text-body-secondary">
+          Comparación de proveedores con escenario de demanda +30 %.
+        </p>
+      </div>
+      <div class="card-footer bg-transparent border-0 pb-3">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'dss' %}">Abrir DSS</a>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

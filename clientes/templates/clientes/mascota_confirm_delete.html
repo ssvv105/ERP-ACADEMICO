@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Eliminar mascota &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card shadow-sm border-danger">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-2">Eliminar mascota</h1>
+        <p class="mb-3">
+          ¿Confirma la eliminación de
+          <strong>{{ mascota.codigo }} &middot; {{ mascota.nombre }}</strong>
+          ({{ mascota.especie }}) de
+          <strong>{{ mascota.cliente.nombres }}</strong>?
+        </p>
+        {% if mascota.consultas.exists %}
+          <div class="alert alert-warning small">
+            Esta mascota tiene {{ mascota.consultas.count }} consulta(s)
+            registrada(s). La protección del modelo impedirá la eliminación
+            para conservar el historial clínico.
+          </div>
+        {% endif %}
+        <p class="text-body-secondary small">
+          Esta acción no se puede deshacer.
+        </p>
+        <form method="post">
+          {% csrf_token %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-danger">Eliminar</button>
+            <a class="btn btn-outline-secondary"
+               href="{% url 'clientes:cliente_detail' mascota.cliente.pk %}">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

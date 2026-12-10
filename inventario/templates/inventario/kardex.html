@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Kardex &middot; VetCore ERP{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'inventario:producto_list' %}">Inventario</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Kardex</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Kardex de movimientos</h1>
+    <p class="text-body-secondary mb-0">
+      Registro inmutable de entradas y salidas. Solo lectura.
+    </p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'inventario:entrada_create' %}">Registrar entrada</a>
+</div>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-6 col-md-4">
+    <select name="producto" class="form-select">
+      <option value="">Todos los productos</option>
+      {% for producto in productos %}
+        <option value="{{ producto.pk }}" {% if producto_id == producto.pk|stringformat:"s" %}selected{% endif %}>
+          {{ producto.codigo }} &middot; {{ producto.nombre }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-sm-4 col-md-3">
+    <select name="tipo" class="form-select">
+      <option value="">Entradas y salidas</option>
+      <option value="entrada" {% if tipo_seleccionado == "entrada" %}selected{% endif %}>Entradas</option>
+      <option value="salida" {% if tipo_seleccionado == "salida" %}selected{% endif %}>Salidas</option>
+    </select>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-secondary" type="submit">Filtrar</button>
+    <a class="btn btn-link" href="{% url 'inventario:kardex' %}">Limpiar</a>
+  </div>
+</form>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Fecha</th>
+          <th>Producto</th>
+          <th>Tipo</th>
+          <th class="text-end">Cantidad</th>
+          <th>Consulta</th>
+          <th>Registrado por</th>
+          <th>Observación</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for movimiento in movimientos %}
+          <tr>
+            <td class="fw-semibold">{{ movimiento.codigo }}</td>
+            <td class="text-nowrap">{{ movimiento.fecha|date:"d/m/Y H:i" }}</td>
+            <td>{{ movimiento.producto.codigo }} &middot; {{ movimiento.producto.nombre }}</td>
+            <td>
+              {% if movimiento.tipo == "entrada" %}
+                <span class="badge text-bg-success">Entrada</span>
+              {% else %}
+                <span class="badge text-bg-primary">Salida</span>
+              {% endif %}
+            </td>
+            <td class="text-end">{{ movimiento.cantidad }}</td>
+            <td>
+              {% if movimiento.consulta %}
+                <a href="{% url 'medicina:consulta_detail' movimiento.consulta.pk %}">
+                  {{ movimiento.consulta.codigo }}
+                </a>
+              {% else %}
+                <span class="text-body-secondary">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if movimiento.registrado_por %}
+                {{ movimiento.registrado_por.username }}
+              {% else %}
+                <span class="text-body-secondary">Sistema</span>
+              {% endif %}
+            </td>
+            <td class="small">{{ movimiento.observacion|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="8" class="text-center text-body-secondary py-4">
+              No hay movimientos que coincidan con el filtro.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert alert-light border mt-3 mb-0 small" role="note">
+  Los movimientos no se editan ni se eliminan. Las correcciones se registran con
+  un movimiento inverso.
+</div>
+
+{% include "partials/paginacion.html" %}
+{% endblock %}
